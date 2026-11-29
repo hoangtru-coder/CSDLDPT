@@ -1,24 +1,24 @@
-"""Module trích xuất 4 đặc trưng từ ảnh chim 256x256:
+"""Module trích xuất 4 đặc trưng từ ảnh chim 256x256 đúng theo báo cáo:
 1. Color Histogram (HSV)
 2. Texture Feature (LBP - Local Binary Patterns, P=8, R=1, uniform 59 bins)
 3. Shape Feature (7 Hu Moments trên vùng mặt nạ đối tượng chim)
-4. Morphological Features (Beak/Head Ratio R1 = L_beak / L_head và các tỷ lệ bổ trợ)
+4. Texture Features (GLCM - 32 mức xám, khoảng cách 1,2,3; hướng 0°,45°,90°,135° -> vector 6 chiều)
 """
 
 from __future__ import annotations
 
 import math
 from pathlib import Path
-from typing import Dict, Optional, Tuple
+from typing import Optional, Sequence, Tuple
 import cv2
 import numpy as np
 
 from .models import (
     BirdFeatures,
+    GLCMFeature,
     HSVFeature,
     HuMomentsFeature,
     LBPFeature,
-    MorphologyFeature,
 )
 
 
@@ -68,16 +68,34 @@ class BirdFeatureExtractor:
         hsv_bins: Tuple[int, int, int] = (8, 4, 4),
         lbp_neighbors_p: int = 8,
         lbp_radius_r: float = 1.0,
+        glcm_levels: int = 32,
+        glcm_distances: Sequence[int] = (1, 2, 3),
+        glcm_angles_deg: Sequence[int] = (0, 45, 90, 135),
     ) -> None:
         self.hsv_bins = hsv_bins
         self.lbp_neighbors_p = lbp_neighbors_p
         self.lbp_radius_r = lbp_radius_r
+        self.glcm_levels = int(glcm_levels)
+        self.glcm_distances = tuple(int(d) for d in glcm_distances)
+        self.glcm_angles_deg = tuple(int(a) for a in glcm_angles_deg)
+
+        # Tiền tính các ma trận chỉ số phục vụ tính nhanh 6 thông số GLCM
+        i_idx, j_idx = np.indices((self.glcm_levels, self.glcm_levels), dtype=np.float64)
+        diff = i_idx - j_idx
+        self._glcm_i_idx = i_idx
+        self._glcm_j_idx = j_idx
+        self._glcm_levels_vec = np.arange(self.glcm_levels, dtype=np.float64)
+        self._glcm_abs_diff = np.abs(diff)
+        self._glcm_sq_diff = diff ** 2
+        self._glcm_inv_diff = 1.0 / (1.0 + self._glcm_sq_diff)
 
     # ------------------------------------------------------------------
     # Bước tiền xử lý nội bộ: loại bỏ dải viền đen padding & tách vùng chim
     # ------------------------------------------------------------------
     @staticmethod
-    def crop_black_padding(img_bgr: np.ndarray, threshold: float = 2.5) -> Tuple[np.ndarray, Tuple[int, int, int, int]]:
+    def crop_black_padding(
+        img_bgr: np.ndarray, threshold: float = 2.5
+    ) -> Tuple[np.ndarray, Tuple[int, int, int, int]]:
         """Loại bỏ dải viền đệm màu đen [0,0,0] do pad_to_square tạo ra.
 
         Quét từ 4 mép vào trong theo trung bình hàng/cột để không xóa nhầm lông
@@ -123,7 +141,7 @@ class BirdFeatureExtractor:
         h, w = roi_bgr.shape[:2]
         lab = cv2.cvtColor(roi_bgr, cv2.COLOR_BGR2LAB).astype(np.float32)
 
-        # Lấy mẫu màu nền từ viền ngoài 4 cạnh (mỗi cạnh rộng ~4% kích thước)
+        # Lấy mẫu màu nền từ viền ngoài 4 cạnh (mỗi cạnh rộng ~5% kích thước)
         bw = max(2, min(h, w) // 20)
         border_pixels = np.concatenate(
             [
@@ -172,10 +190,9 @@ class BirdFeatureExtractor:
                     best_label = lbl
             best_mask[labels == best_label] = 255
 
-        # Kiểm tra tính hợp lý về diện tích (chim thường chiếm 8%..92% khung ROI)
+        # Kiểm tra tính hợp lý về diện tích (chim thường chiếm 8%..95% khung ROI)
         fg_ratio = float(np.count_nonzero(best_mask)) / float(h * w)
         if fg_ratio < 0.08 or fg_ratio > 0.95:
-            # Fallback: dùng Otsu trực tiếp trên độ lệch so với trung bình vùng trung tâm + ellipse
             best_mask = np.zeros((h, w), dtype=np.uint8)
             cv2.ellipse(
                 best_mask,
@@ -349,167 +366,147 @@ class BirdFeatureExtractor:
         )
 
     # ------------------------------------------------------------------
-    # Đặc trưng 4: Morphological Features (Beak/Head Ratio)
+    # Đặc trưng 4: Texture Features (GLCM - Gray-Level Co-occurrence Matrix)
     # ------------------------------------------------------------------
     @staticmethod
-    def _dist(p1: Tuple[float, float], p2: Tuple[float, float]) -> float:
-        return math.hypot(p1[0] - p2[0], p1[1] - p2[1])
+    def _glcm_offset(distance: int, angle_deg: int) -> Tuple[int, int]:
+        """Trả về độ dịch (dr, dc) ứng với khoảng cách d và hướng góc."""
+        angle_norm = angle_deg % 180
+        if angle_norm == 0:
+            return (0, distance)
+        if angle_norm == 45:
+            return (-distance, distance)
+        if angle_norm == 90:
+            return (distance, 0)
+        if angle_norm == 135:
+            return (distance, distance)
+        rad = math.radians(angle_deg)
+        return (int(round(-distance * math.sin(rad))), int(round(distance * math.cos(rad))))
 
-    def extract_morphology(
-        self,
-        bird_mask: np.ndarray,
-        cub_parts: Optional[Dict[int, Tuple[float, float]]] = None,
-        cub_bbox: Optional[Tuple[float, float, float, float]] = None,
-    ) -> MorphologyFeature:
-        """Tính đặc trưng hình thái: Beak/Head Ratio (R1 = L_beak / L_head).
+    def extract_glcm(self, roi_bgr: np.ndarray, mask: Optional[np.ndarray] = None) -> GLCMFeature:
+        """Trích xuất vector đặc trưng kết cấu GLCM gồm 6 chiều theo đúng báo cáo:
 
-        - Nếu có điểm mốc sinh học CUB-200-2011 (`cub_parts`), tính trực tiếp và
-          chính xác từ các mốc giải phẫu (beak=2, forehead=6, crown=5, nape=10,
-          left_eye=7, right_eye=11, throat=15, tail=14).
-        - Nếu là ảnh mới bên ngoài (không có keypoints), ước lượng tự động từ
-          đường bao vùng đầu-mỏ nằm ở phía phải của mặt nạ chim.
+        - Chuyển ảnh sang mức xám và lượng tử hóa về 32 mức xám (0..31).
+        - Tính ma trận đồng xuất hiện đối xứng & chuẩn hóa tại các khoảng cách
+          d in {1, 2, 3} pixel theo 4 hướng 0°, 45°, 90°, 135° (tổng 12 ma trận).
+        - Tính 6 thông số: Contrast, Dissimilarity, Homogeneity, ASM, Energy, Correlation
+          trên từng ma trận GLCM, sau đó lấy trung bình thành vector 6 chiều.
         """
-        if cub_parts is not None and 2 in cub_parts:
-            morph = self._extract_morphology_from_cub_parts(cub_parts, cub_bbox)
-            if morph is not None:
-                return morph
+        gray = cv2.cvtColor(roi_bgr, cv2.COLOR_BGR2GRAY)
+        h, w = gray.shape
+        levels = self.glcm_levels
+        quantized = np.clip((gray.astype(np.int32) * levels) // 256, 0, levels - 1)
 
-        return self._extract_morphology_from_mask(bird_mask)
+        mask_bool = (mask > 0) if mask is not None else None
 
-    def _extract_morphology_from_cub_parts(
-        self,
-        parts: Dict[int, Tuple[float, float]],
-        bbox: Optional[Tuple[float, float, float, float]],
-    ) -> Optional[MorphologyFeature]:
-        """Tính Beak/Head Ratio chuẩn từ điểm mốc sinh học CUB-200-2011."""
-        beak = parts.get(2)
-        forehead = parts.get(6)
-        crown = parts.get(5)
-        nape = parts.get(10)
-        throat = parts.get(15)
-        eye = parts.get(11) or parts.get(7)  # Một trong hai mắt (chụp ngang)
-        tail = parts.get(14)
-        breast = parts.get(4)
-        belly = parts.get(3)
-        back = parts.get(1)
+        contrasts = []
+        dissimilarities = []
+        homogeneities = []
+        asms = []
+        energies = []
+        correlations = []
 
-        if beak is None:
-            return None
+        for d in self.glcm_distances:
+            for angle in self.glcm_angles_deg:
+                dr, dc = self._glcm_offset(d, angle)
+                if abs(dr) >= h or abs(dc) >= w:
+                    continue
 
-        # 1. Xác định điểm gốc mỏ (beak_base) để đo L_beak
-        if forehead is not None:
-            beak_base = forehead
-        elif eye is not None and throat is not None:
-            beak_base = ((eye[0] + throat[0]) / 2.0, (eye[1] + throat[1]) / 2.0)
-        elif eye is not None:
-            beak_base = eye
-        elif crown is not None and throat is not None:
-            beak_base = ((crown[0] + throat[0]) / 2.0, (crown[1] + throat[1]) / 2.0)
-        else:
-            return None
+                if dr >= 0:
+                    r_src = slice(0, h - dr)
+                    r_dst = slice(dr, h)
+                else:
+                    r_src = slice(-dr, h)
+                    r_dst = slice(0, h + dr)
 
-        beak_length = self._dist(beak, beak_base)
+                if dc >= 0:
+                    c_src = slice(0, w - dc)
+                    c_dst = slice(dc, w)
+                else:
+                    c_src = slice(-dc, w)
+                    c_dst = slice(0, w + dc)
 
-        # 2. Xác định chiều dài đầu L_head
-        head_length: Optional[float] = None
-        if forehead is not None and nape is not None:
-            head_length = self._dist(forehead, nape)
-        else:
-            head_pts = [p for p in (forehead, crown, nape, eye, throat) if p is not None]
-            if len(head_pts) >= 2:
-                max_d = 0.0
-                for i in range(len(head_pts)):
-                    for j in range(i + 1, len(head_pts)):
-                        d = self._dist(head_pts[i], head_pts[j])
-                        if d > max_d:
-                            max_d = d
-                head_length = max_d
+                src_patch = quantized[r_src, c_src]
+                dst_patch = quantized[r_dst, c_dst]
 
-        if head_length is None or head_length < 1.0:
-            return None
+                if mask_bool is not None:
+                    valid_pairs = mask_bool[r_src, c_src] & mask_bool[r_dst, c_dst]
+                    if np.any(valid_pairs):
+                        p1 = src_patch[valid_pairs]
+                        p2 = dst_patch[valid_pairs]
+                    else:
+                        p1 = src_patch.ravel()
+                        p2 = dst_patch.ravel()
+                else:
+                    p1 = src_patch.ravel()
+                    p2 = dst_patch.ravel()
 
-        # Giới hạn biên hợp lý phòng trường hợp điểm mốc bị chấm sát trùng nhau
-        beak_head_ratio = beak_length / head_length
+                if p1.size == 0:
+                    continue
 
-        # 3. Các tỷ lệ hình thái bổ trợ (tail_body_ratio chuẩn hóa theo kích thước thân bbox)
-        tail_body_ratio: Optional[float] = None
-        body_anchor = belly or back or breast
-        if tail is not None and body_anchor is not None and bbox is not None:
-            body_scale = math.hypot(bbox[2], bbox[3])
-            if body_scale >= 1.0:
-                tail_len = self._dist(tail, body_anchor)
-                tail_body_ratio = round(tail_len / body_scale, 6)
+                # Đếm tần suất cặp mức xám bằng bincount (tối ưu tốc độ)
+                flat_idx = p1 * levels + p2
+                mat = np.bincount(flat_idx, minlength=levels * levels).reshape(levels, levels).astype(np.float64)
 
-        body_aspect_ratio: Optional[float] = None
-        if bbox is not None and bbox[3] > 0:
-            body_aspect_ratio = round(bbox[2] / bbox[3], 6)
+                # Ma trận GLCM đối xứng và chuẩn hóa thành phân bố xác suất P(i, j)
+                mat = mat + mat.T
+                total = float(mat.sum())
+                if total <= 0.0:
+                    continue
+                prob = mat / total
 
-        return MorphologyFeature(
-            beak_length=round(beak_length, 4),
-            head_length=round(head_length, 4),
-            beak_head_ratio=round(beak_head_ratio, 6),
-            tail_body_ratio=tail_body_ratio,
-            body_aspect_ratio=body_aspect_ratio,
-            estimation_method="cub_keypoints",
-        )
+                contrast = float(np.sum(prob * self._glcm_sq_diff))
+                dissimilarity = float(np.sum(prob * self._glcm_abs_diff))
+                homogeneity = float(np.sum(prob * self._glcm_inv_diff))
+                asm = float(np.sum(prob * prob))
+                energy = float(math.sqrt(max(asm, 0.0)))
 
-    @staticmethod
-    def _extract_morphology_from_mask(bird_mask: np.ndarray) -> MorphologyFeature:
-        """Ước lượng Beak/Head Ratio từ đường bao mặt nạ cho ảnh mới không có keypoints.
+                px = prob.sum(axis=1)
+                py = prob.sum(axis=0)
+                mean_i = float(np.sum(self._glcm_levels_vec * px))
+                mean_j = float(np.sum(self._glcm_levels_vec * py))
+                var_i = float(np.sum(((self._glcm_levels_vec - mean_i) ** 2) * px))
+                var_j = float(np.sum(((self._glcm_levels_vec - mean_j) ** 2) * py))
+                std_prod = math.sqrt(max(var_i, 0.0) * max(var_j, 0.0))
 
-        Do 100% ảnh chim trong bộ dữ liệu đều hướng đầu sang bên phải:
-        - Vùng đầu-mỏ nằm ở nửa trên bên phải của hộp bao đối tượng chim.
-        - Chóp mỏ là điểm nhô xa nhất về bên phải ở vùng đầu.
-        - Gốc mỏ là vị trí độ dày dọc của đường bao mở rộng đột ngột khi đi từ phải sang trái.
-        """
-        ys, xs = np.where(bird_mask > 0)
-        if xs.size == 0:
-            return MorphologyFeature(
-                beak_length=10.0,
-                head_length=25.0,
-                beak_head_ratio=0.4,
-                tail_body_ratio=None,
-                body_aspect_ratio=1.0,
-                estimation_method="contour_heuristic",
+                if std_prod > 1e-12:
+                    corr = float(
+                        np.sum(prob * (self._glcm_i_idx - mean_i) * (self._glcm_j_idx - mean_j)) / std_prod
+                    )
+                    corr = max(-1.0, min(1.0, corr))
+                else:
+                    corr = 1.0
+
+                contrasts.append(max(0.0, contrast))
+                dissimilarities.append(max(0.0, dissimilarity))
+                homogeneities.append(max(0.0, min(1.0, homogeneity)))
+                asms.append(max(0.0, min(1.0, asm)))
+                energies.append(max(0.0, min(1.0, energy)))
+                correlations.append(corr)
+
+        if not contrasts:
+            return GLCMFeature(
+                contrast=0.0,
+                dissimilarity=0.0,
+                homogeneity=1.0,
+                asm=1.0,
+                energy=1.0,
+                correlation=1.0,
+                levels=self.glcm_levels,
+                distances=self.glcm_distances,
+                angles_deg=self.glcm_angles_deg,
             )
 
-        x_min, x_max = int(xs.min()), int(xs.max())
-        y_min, y_max = int(ys.min()), int(ys.max())
-        bw = max(1, x_max - x_min + 1)
-        bh = max(1, y_max - y_min + 1)
-        body_aspect_ratio = round(float(bw) / float(bh), 6)
-
-        # Vùng đầu-mỏ: nửa trên (60% phía trên) và nửa phải (55% phía phải) của hộp bao chim
-        head_y_end = y_min + max(4, int(0.60 * bh))
-        head_x_start = x_min + int(0.45 * bw)
-        head_region = bird_mask[y_min:head_y_end, head_x_start : x_max + 1]
-
-        col_heights = (head_region > 0).sum(axis=0)
-        nonzero_cols = np.where(col_heights > 0)[0]
-
-        if nonzero_cols.size >= 4:
-            tip_col = int(nonzero_cols[-1])
-            max_head_h = float(col_heights.max())
-            # Đi từ chóp mỏ (phải) sang trái tìm nơi độ dày vượt 35% chiều cao đầu -> gốc mỏ
-            beak_base_col = tip_col
-            for c in range(tip_col, -1, -1):
-                if col_heights[c] >= 0.35 * max_head_h:
-                    beak_base_col = c
-                    break
-            beak_length = float(max(1, tip_col - beak_base_col))
-            head_length = float(max(max_head_h, max(4, beak_base_col - int(nonzero_cols[0]))))
-        else:
-            beak_length = round(0.10 * bw, 4)
-            head_length = round(0.25 * bw, 4)
-
-        ratio = beak_length / max(head_length, 1.0)
-        return MorphologyFeature(
-            beak_length=round(beak_length, 4),
-            head_length=round(head_length, 4),
-            beak_head_ratio=round(ratio, 6),
-            tail_body_ratio=None,
-            body_aspect_ratio=body_aspect_ratio,
-            estimation_method="contour_heuristic",
+        return GLCMFeature(
+            contrast=round(float(np.mean(contrasts)), 6),
+            dissimilarity=round(float(np.mean(dissimilarities)), 6),
+            homogeneity=round(float(np.mean(homogeneities)), 6),
+            asm=round(float(np.mean(asms)), 6),
+            energy=round(float(np.mean(energies)), 6),
+            correlation=round(float(np.mean(correlations)), 6),
+            levels=self.glcm_levels,
+            distances=self.glcm_distances,
+            angles_deg=self.glcm_angles_deg,
         )
 
     # ------------------------------------------------------------------
@@ -518,10 +515,8 @@ class BirdFeatureExtractor:
     def extract_all(
         self,
         image_path: str | Path,
-        cub_parts: Optional[Dict[int, Tuple[float, float]]] = None,
-        cub_bbox: Optional[Tuple[float, float, float, float]] = None,
     ) -> Tuple[BirdFeatures, Tuple[int, int]]:
-        """Trích xuất đầy đủ 4 đặc trưng từ đường dẫn ảnh.
+        """Trích xuất đầy đủ 4 đặc trưng (HSV, LBP, Hu Moments, GLCM) từ đường dẫn ảnh.
 
         Trả về: (BirdFeatures, (width, height)).
         """
@@ -534,14 +529,14 @@ class BirdFeatureExtractor:
         hsv_feat = self.extract_hsv(roi_bgr, mask=bird_mask)
         lbp_feat = self.extract_lbp(roi_bgr, mask=bird_mask)
         hu_feat = self.extract_hu_moments(bird_mask)
-        morph_feat = self.extract_morphology(bird_mask, cub_parts=cub_parts, cub_bbox=cub_bbox)
+        glcm_feat = self.extract_glcm(roi_bgr, mask=bird_mask)
 
         return (
             BirdFeatures(
                 hsv=hsv_feat,
                 lbp=lbp_feat,
                 hu_moments=hu_feat,
-                morphology=morph_feat,
+                glcm=glcm_feat,
             ),
             (width, height),
         )

@@ -3,10 +3,10 @@
 from .models import (
     BirdFeatures,
     BirdImageRecord,
+    GLCMFeature,
     HSVFeature,
     HuMomentsFeature,
     LBPFeature,
-    MorphologyFeature,
     SpeciesRecord,
 )
 from .feature_extractor import BirdFeatureExtractor
@@ -17,7 +17,7 @@ __all__ = [
     "HSVFeature",
     "LBPFeature",
     "HuMomentsFeature",
-    "MorphologyFeature",
+    "GLCMFeature",
     "BirdFeatures",
     "BirdImageRecord",
     "BirdFeatureExtractor",

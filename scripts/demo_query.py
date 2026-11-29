@@ -58,10 +58,12 @@ def main() -> None:
             f"[Hu Moments] : log_hu=[{hu_str}], "
             f"area={rec.features.hu_moments.contour_area}, aspect_ratio={rec.features.hu_moments.aspect_ratio}"
         )
-        m = rec.features.morphology
+        g = rec.features.glcm
         print(
-            f"[Morphology] : L_beak={m.beak_length}, L_head={m.head_length}, "
-            f"Beak/Head Ratio={m.beak_head_ratio} (method={m.estimation_method})"
+            f"[GLCM]       : dim={g.vector_dim} (levels={g.levels}, d={g.distances}, angles={g.angles_deg})\n"
+            f"               contrast={g.contrast:.4f}, dissimilarity={g.dissimilarity:.4f}, "
+            f"homogeneity={g.homogeneity:.4f}, asm={g.asm:.4f}, energy={g.energy:.4f}, "
+            f"correlation={g.correlation:.4f}"
         )
 
         print("\n" + "=" * 72)
@@ -72,18 +74,18 @@ def main() -> None:
         for item in albatross_imgs[:5]:
             print(
                 f"  - ID={item.image_id:4d} | {item.file_name:<12} | {item.species_name:<25} | "
-                f"Beak/Head={item.features.morphology.beak_head_ratio:.4f}"
+                f"Contrast={item.features.glcm.contrast:.4f}, Homog={item.features.glcm.homogeneity:.4f}"
             )
 
         print("\n" + "=" * 72)
-        print("4. TRUY XUẤT LỌC THEO KHOẢNG TỶ LỆ MỎ/ĐẦU (Beak/Head Ratio trong [0.7, 1.0])")
+        print("4. TRUY XUẤT LỌC THEO ĐỘ TƯƠNG PHẢN GLCM (Contrast trong [5.0, 15.0])")
         print("=" * 72)
-        filtered = db.filter_by_beak_head_ratio(0.7, 1.0)
+        filtered = db.filter_by_glcm_contrast(5.0, 15.0)
         print(f"Tìm thấy {len(filtered)} ảnh. 5 ảnh mẫu:")
         for item in filtered[:5]:
             print(
                 f"  - ID={item.image_id:4d} | {item.file_name:<12} | {item.species_name:<25} | "
-                f"Beak/Head={item.features.morphology.beak_head_ratio:.4f}"
+                f"Contrast={item.features.glcm.contrast:.4f}, Energy={item.features.glcm.energy:.4f}"
             )
 
         print("\n" + "=" * 72)
@@ -96,13 +98,13 @@ def main() -> None:
         print(f"  - HSV matrix shape        : {mats['hsv'].shape} (dtype={mats['hsv'].dtype})")
         print(f"  - LBP matrix shape        : {mats['lbp'].shape} (dtype={mats['lbp'].dtype})")
         print(f"  - Hu Moments matrix shape : {mats['hu_moments'].shape} (dtype={mats['hu_moments'].dtype})")
-        print(f"  - Beak/Head Ratio shape   : {mats['beak_head_ratio'].shape} (dtype={mats['beak_head_ratio'].dtype})")
+        print(f"  - GLCM matrix shape       : {mats['glcm'].shape} (dtype={mats['glcm'].dtype})")
         print(
             f"  - Kiểm tra không có NaN/Inf: "
             f"HSV={np.all(np.isfinite(mats['hsv']))}, "
             f"LBP={np.all(np.isfinite(mats['lbp']))}, "
             f"Hu={np.all(np.isfinite(mats['hu_moments']))}, "
-            f"BHR={np.all(np.isfinite(mats['beak_head_ratio']))}"
+            f"GLCM={np.all(np.isfinite(mats['glcm']))}"
         )
 
 

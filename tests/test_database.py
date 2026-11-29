@@ -1,13 +1,14 @@
-"""Bộ kiểm thử tự động cho Hệ CSDL lưu trữ ảnh chim và 4 đặc trưng.
+"""Bộ kiểm thử tự động cho Hệ CSDL lưu trữ ảnh chim và 4 đặc trưng đúng theo báo cáo.
 
 Kiểm tra toàn diện:
 1. Khởi tạo schema (6 bảng, chỉ mục, view).
-2. Thêm loài, thêm ảnh đơn & lô cùng 4 đặc trưng (HSV, LBP, Hu Moments, Beak/Head Ratio).
+2. Thêm loài, thêm ảnh đơn & lô cùng 4 đặc trưng (HSV, LBP, Hu Moments, GLCM).
 3. Kiểm tra độ chính xác số học khi lưu BLOB/JSON và truy xuất ngược lại.
 4. Kiểm tra các ràng buộc toàn vẹn (UNIQUE image_path, FOREIGN KEY, ON DELETE CASCADE, CHECK).
 5. Kiểm tra cập nhật và xóa bản ghi.
-6. Kiểm tra các phương thức truy xuất (theo ID, tên file, đường dẫn, loài, lọc khoảng, ma trận NumPy).
-7. Kiểm tra tích hợp trích xuất đặc trưng từ ảnh thật trong Processed_Birds (nếu có sẵn).
+6. Kiểm tra các phương thức truy xuất (theo ID, tên file, đường dẫn, loài, lọc GLCM, ma trận NumPy).
+7. Kiểm tra tính đúng đắn toán học của thuật toán trích xuất GLCM (32 mức xám, d=1..3, 4 hướng).
+8. Kiểm tra tích hợp trích xuất đặc trưng từ ảnh thật trong Processed_Birds và CSDL 1000 ảnh.
 """
 
 from __future__ import annotations
@@ -29,10 +30,10 @@ from src.feature_extractor import BirdFeatureExtractor
 from src.models import (
     BirdFeatures,
     BirdImageRecord,
+    GLCMFeature,
     HSVFeature,
     HuMomentsFeature,
     LBPFeature,
-    MorphologyFeature,
 )
 
 
@@ -43,7 +44,8 @@ def _make_sample_record(
     species_code: str,
     cub_class_id: int,
     seed: int = 42,
-    beak_head_ratio: float = 0.65,
+    glcm_contrast: float = 12.5,
+    glcm_homogeneity: float = 0.55,
 ) -> BirdImageRecord:
     rng = np.random.default_rng(seed)
     hsv_hist = rng.random(128, dtype=np.float32)
@@ -55,6 +57,7 @@ def _make_sample_record(
     hu_log = rng.uniform(-10.0, 10.0, size=7).astype(np.float32)
     hu_raw = np.power(10.0, -np.abs(hu_log)).astype(np.float64)
 
+    asm_val = 0.04
     features = BirdFeatures(
         hsv=HSVFeature(
             histogram=hsv_hist,
@@ -80,13 +83,16 @@ def _make_sample_record(
             contour_area=18450.5,
             aspect_ratio=1.125,
         ),
-        morphology=MorphologyFeature(
-            beak_length=round(beak_head_ratio * 30.0, 4),
-            head_length=30.0,
-            beak_head_ratio=beak_head_ratio,
-            tail_body_ratio=0.72,
-            body_aspect_ratio=1.35,
-            estimation_method="cub_keypoints",
+        glcm=GLCMFeature(
+            contrast=glcm_contrast,
+            dissimilarity=round(glcm_contrast * 0.2, 6),
+            homogeneity=glcm_homogeneity,
+            asm=asm_val,
+            energy=0.2,
+            correlation=0.78,
+            levels=32,
+            distances=(1, 2, 3),
+            angles_deg=(0, 45, 90, 135),
         ),
     )
     return BirdImageRecord(
@@ -129,9 +135,10 @@ class TestBirdDatabase(unittest.TestCase):
             "feature_hsv",
             "feature_lbp",
             "feature_hu_moments",
-            "feature_morphology",
+            "feature_glcm",
         }
         self.assertTrue(expected_tables.issubset(tables))
+        self.assertNotIn("feature_morphology", tables)
 
         views = {
             r[0]
@@ -149,7 +156,8 @@ class TestBirdDatabase(unittest.TestCase):
             species_code="001.Black_footed_Albatross",
             cub_class_id=1,
             seed=101,
-            beak_head_ratio=0.82,
+            glcm_contrast=18.25,
+            glcm_homogeneity=0.42,
         )
         image_id = self.db.add_bird_image(rec)
         self.assertGreater(image_id, 0)
@@ -164,7 +172,10 @@ class TestBirdDatabase(unittest.TestCase):
         self.assertTrue(np.allclose(fetched.features.hsv.histogram, rec.features.hsv.histogram, atol=1e-6))
         self.assertTrue(np.allclose(fetched.features.lbp.histogram, rec.features.lbp.histogram, atol=1e-6))
         self.assertTrue(np.allclose(fetched.features.hu_moments.log_moments, rec.features.hu_moments.log_moments, atol=1e-6))
-        self.assertAlmostEqual(fetched.features.morphology.beak_head_ratio, 0.82, places=6)
+        self.assertTrue(np.allclose(fetched.features.glcm.vector, rec.features.glcm.vector, atol=1e-6))
+        self.assertEqual(fetched.features.glcm.levels, 32)
+        self.assertEqual(fetched.features.glcm.distances, (1, 2, 3))
+        self.assertEqual(fetched.features.glcm.angles_deg, (0, 45, 90, 135))
 
         # Kiểm tra truy xuất theo file_name và theo đường dẫn
         self.assertEqual(self.db.get_image_by_filename("bird_test_1.jpg").image_id, image_id)
@@ -172,7 +183,7 @@ class TestBirdDatabase(unittest.TestCase):
 
     def test_03_unique_constraint_and_overwrite(self) -> None:
         rec1 = _make_sample_record(
-            "bird_dup.jpg", "C:/dataset/bird_dup.jpg", "Sooty Albatross", "003.Sooty_Albatross", 3, seed=1, beak_head_ratio=0.70
+            "bird_dup.jpg", "C:/dataset/bird_dup.jpg", "Sooty Albatross", "003.Sooty_Albatross", 3, seed=1, glcm_contrast=9.5
         )
         img_id = self.db.add_bird_image(rec1)
 
@@ -182,38 +193,38 @@ class TestBirdDatabase(unittest.TestCase):
 
         # Cho phép ghi đè khi overwrite=True
         rec2 = _make_sample_record(
-            "bird_dup.jpg", "C:/dataset/bird_dup.jpg", "Sooty Albatross", "003.Sooty_Albatross", 3, seed=2, beak_head_ratio=0.95
+            "bird_dup.jpg", "C:/dataset/bird_dup.jpg", "Sooty Albatross", "003.Sooty_Albatross", 3, seed=2, glcm_contrast=24.75
         )
         img_id2 = self.db.add_bird_image(rec2, overwrite=True)
         self.assertEqual(img_id, img_id2)
         fetched = self.db.get_image_by_id(img_id)
-        self.assertAlmostEqual(fetched.features.morphology.beak_head_ratio, 0.95, places=6)
+        self.assertAlmostEqual(fetched.features.glcm.contrast, 24.75, places=6)
 
     def test_04_delete_cascade_and_update_features(self) -> None:
         rec = _make_sample_record(
-            "bird_del.jpg", "C:/dataset/bird_del.jpg", "Crested Auklet", "005.Crested_Auklet", 5, seed=5, beak_head_ratio=0.45
+            "bird_del.jpg", "C:/dataset/bird_del.jpg", "Crested Auklet", "005.Crested_Auklet", 5, seed=5, glcm_contrast=7.25
         )
         img_id = self.db.add_bird_image(rec)
 
         # Cập nhật đặc trưng
         new_rec = _make_sample_record(
-            "bird_del.jpg", "C:/dataset/bird_del.jpg", "Crested Auklet", "005.Crested_Auklet", 5, seed=9, beak_head_ratio=0.52
+            "bird_del.jpg", "C:/dataset/bird_del.jpg", "Crested Auklet", "005.Crested_Auklet", 5, seed=9, glcm_contrast=15.8
         )
         self.assertTrue(self.db.update_image_features(img_id, new_rec.features))
-        self.assertAlmostEqual(self.db.get_image_by_id(img_id).features.morphology.beak_head_ratio, 0.52, places=6)
+        self.assertAlmostEqual(self.db.get_image_by_id(img_id).features.glcm.contrast, 15.8, places=6)
 
         # Xóa ảnh -> kiểm tra ON DELETE CASCADE xóa sạch cả 4 bảng đặc trưng
         self.assertTrue(self.db.delete_image(img_id))
         stats = self.db.get_database_stats()
-        for tbl in ("images", "feature_hsv", "feature_lbp", "feature_hu_moments", "feature_morphology"):
+        for tbl in ("images", "feature_hsv", "feature_lbp", "feature_hu_moments", "feature_glcm"):
             self.assertEqual(stats["table_counts"][tbl], 0)
 
     def test_05_batch_query_filter_and_feature_matrices(self) -> None:
         records = [
-            _make_sample_record("b1.jpg", "C:/d/b1.jpg", "Laysan Albatross", "002.Laysan_Albatross", 2, seed=10, beak_head_ratio=0.88),
-            _make_sample_record("b2.jpg", "C:/d/b2.jpg", "Laysan Albatross", "002.Laysan_Albatross", 2, seed=11, beak_head_ratio=0.92),
-            _make_sample_record("b3.jpg", "C:/d/b3.jpg", "Crested Auklet", "005.Crested_Auklet", 5, seed=12, beak_head_ratio=0.38),
-            _make_sample_record("b4.jpg", "C:/d/b4.jpg", "Least Auklet", "006.Least_Auklet", 6, seed=13, beak_head_ratio=0.32),
+            _make_sample_record("b1.jpg", "C:/d/b1.jpg", "Laysan Albatross", "002.Laysan_Albatross", 2, seed=10, glcm_contrast=6.0, glcm_homogeneity=0.70),
+            _make_sample_record("b2.jpg", "C:/d/b2.jpg", "Laysan Albatross", "002.Laysan_Albatross", 2, seed=11, glcm_contrast=9.0, glcm_homogeneity=0.62),
+            _make_sample_record("b3.jpg", "C:/d/b3.jpg", "Crested Auklet", "005.Crested_Auklet", 5, seed=12, glcm_contrast=20.0, glcm_homogeneity=0.35),
+            _make_sample_record("b4.jpg", "C:/d/b4.jpg", "Least Auklet", "006.Least_Auklet", 6, seed=13, glcm_contrast=25.0, glcm_homogeneity=0.28),
         ]
         ids = self.db.add_bird_images_batch(records)
         self.assertEqual(len(ids), 4)
@@ -224,18 +235,46 @@ class TestBirdDatabase(unittest.TestCase):
         auklet = self.db.get_images_by_species("Crested Auklet", exact=True)
         self.assertEqual(len(auklet), 1)
 
-        # Lọc theo Beak/Head Ratio
-        short_beak = self.db.filter_by_beak_head_ratio(0.30, 0.50)
-        self.assertEqual(len(short_beak), 2)
+        # Lọc theo GLCM contrast & homogeneity
+        low_contrast = self.db.filter_by_glcm_contrast(5.0, 10.0)
+        self.assertEqual(len(low_contrast), 2)
+        high_homog = self.db.filter_by_glcm_homogeneity(0.60, 1.0)
+        self.assertEqual(len(high_homog), 2)
 
         # Ma trận đặc trưng NumPy
         mats = self.db.get_feature_matrices()
         self.assertEqual(mats["hsv"].shape, (4, 128))
         self.assertEqual(mats["lbp"].shape, (4, 59))
         self.assertEqual(mats["hu_moments"].shape, (4, 7))
-        self.assertEqual(mats["beak_head_ratio"].shape, (4,))
+        self.assertEqual(mats["glcm"].shape, (4, 6))
 
-    def test_06_extract_real_image_and_store(self) -> None:
+    def test_06_glcm_mathematical_properties(self) -> None:
+        extractor = BirdFeatureExtractor()
+
+        # Ảnh đồng nhất hoàn toàn: contrast=0, dissimilarity=0, homogeneity=1, asm=1, energy=1, correlation=1
+        uniform_img = np.full((64, 64, 3), 120, dtype=np.uint8)
+        g_uniform = extractor.extract_glcm(uniform_img)
+        self.assertAlmostEqual(g_uniform.contrast, 0.0, places=6)
+        self.assertAlmostEqual(g_uniform.dissimilarity, 0.0, places=6)
+        self.assertAlmostEqual(g_uniform.homogeneity, 1.0, places=6)
+        self.assertAlmostEqual(g_uniform.asm, 1.0, places=6)
+        self.assertAlmostEqual(g_uniform.energy, 1.0, places=6)
+        self.assertAlmostEqual(g_uniform.correlation, 1.0, places=6)
+
+        # Ảnh nhiễu/kết cấu mạnh: contrast > 0, homogeneity < 1, 0 < asm <= 1, correlation trong [-1, 1]
+        rng = np.random.default_rng(7)
+        textured_img = rng.integers(0, 256, size=(64, 64, 3), dtype=np.uint8)
+        g_tex = extractor.extract_glcm(textured_img)
+        self.assertGreater(g_tex.contrast, 0.0)
+        self.assertGreater(g_tex.dissimilarity, 0.0)
+        self.assertGreater(g_tex.homogeneity, 0.0)
+        self.assertLess(g_tex.homogeneity, 1.0)
+        self.assertGreater(g_tex.asm, 0.0)
+        self.assertLessEqual(g_tex.energy, 1.0)
+        self.assertGreaterEqual(g_tex.correlation, -1.0)
+        self.assertLessEqual(g_tex.correlation, 1.0)
+
+    def test_07_extract_real_image_and_store(self) -> None:
         sample_img = DEFAULT_PROCESSED_DIR / "bird_1.jpg"
         if not sample_img.exists():
             self.skipTest(f"Không tìm thấy ảnh thật tại {sample_img}")
@@ -257,7 +296,10 @@ class TestBirdDatabase(unittest.TestCase):
         self.assertAlmostEqual(float(fetched.features.hsv.histogram.sum()), 1.0, places=4)
         self.assertAlmostEqual(float(fetched.features.lbp.histogram.sum()), 1.0, places=4)
         self.assertEqual(fetched.features.hu_moments.log_moments.shape, (7,))
-        self.assertGreater(fetched.features.morphology.beak_head_ratio, 0.0)
+        self.assertEqual(fetched.features.glcm.vector.shape, (6,))
+        self.assertGreaterEqual(fetched.features.glcm.contrast, 0.0)
+        self.assertGreater(fetched.features.glcm.homogeneity, 0.0)
+        self.assertLessEqual(fetched.features.glcm.homogeneity, 1.0)
 
 
 class TestPopulated1000BirdsDatabase(unittest.TestCase):
@@ -274,14 +316,14 @@ class TestPopulated1000BirdsDatabase(unittest.TestCase):
             self.assertEqual(stats["table_counts"]["feature_hsv"], 1000)
             self.assertEqual(stats["table_counts"]["feature_lbp"], 1000)
             self.assertEqual(stats["table_counts"]["feature_hu_moments"], 1000)
-            self.assertEqual(stats["table_counts"]["feature_morphology"], 1000)
+            self.assertEqual(stats["table_counts"]["feature_glcm"], 1000)
             self.assertGreaterEqual(stats["table_counts"]["species"], 20)
 
             mats = db.get_feature_matrices()
             self.assertEqual(mats["hsv"].shape, (1000, 128))
             self.assertEqual(mats["lbp"].shape, (1000, 59))
             self.assertEqual(mats["hu_moments"].shape, (1000, 7))
-            self.assertEqual(mats["beak_head_ratio"].shape, (1000,))
+            self.assertEqual(mats["glcm"].shape, (1000, 6))
 
             # Đảm bảo tất cả đường dẫn ảnh đều lưu dạng tương đối portable (Processed_Birds/bird_i.jpg)
             for p in mats["image_paths"]:
@@ -291,14 +333,23 @@ class TestPopulated1000BirdsDatabase(unittest.TestCase):
             self.assertTrue(np.all(np.isfinite(mats["hsv"])))
             self.assertTrue(np.all(np.isfinite(mats["lbp"])))
             self.assertTrue(np.all(np.isfinite(mats["hu_moments"])))
-            self.assertTrue(np.all(np.isfinite(mats["beak_head_ratio"])))
+            self.assertTrue(np.all(np.isfinite(mats["glcm"])))
 
             # Tổng mỗi histogram chuẩn hóa phải xấp xỉ 1.0
             hsv_sums = mats["hsv"].sum(axis=1)
             lbp_sums = mats["lbp"].sum(axis=1)
             self.assertTrue(np.allclose(hsv_sums, 1.0, atol=1e-4))
             self.assertTrue(np.allclose(lbp_sums, 1.0, atol=1e-4))
-            self.assertTrue(np.all(mats["beak_head_ratio"] > 0.0))
+
+            # Kiểm tra miền giá trị hợp lý của vector GLCM 6 chiều
+            # [contrast, dissimilarity, homogeneity, asm, energy, correlation]
+            glcm = mats["glcm"]
+            self.assertTrue(np.all(glcm[:, 0] >= 0.0))          # contrast
+            self.assertTrue(np.all(glcm[:, 1] >= 0.0))          # dissimilarity
+            self.assertTrue(np.all((glcm[:, 2] >= 0.0) & (glcm[:, 2] <= 1.0001)))  # homogeneity
+            self.assertTrue(np.all((glcm[:, 3] >= 0.0) & (glcm[:, 3] <= 1.0001)))  # asm
+            self.assertTrue(np.all((glcm[:, 4] >= 0.0) & (glcm[:, 4] <= 1.0001)))  # energy
+            self.assertTrue(np.all((glcm[:, 5] >= -1.0001) & (glcm[:, 5] <= 1.0001)))  # correlation
 
 
 if __name__ == "__main__":

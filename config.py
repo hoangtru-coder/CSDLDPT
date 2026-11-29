@@ -15,10 +15,14 @@ SCHEMA_PATH = PROJECT_ROOT / "sql" / "schema.sql"
 DATA_DIR = PROJECT_ROOT / "data"
 DEFAULT_DB_PATH = DATA_DIR / "bird_database.db"
 
-# Tham số trích xuất 4 đặc trưng
-HSV_BINS = (8, 4, 4)          # 8 x 4 x 4 = 128 bins
-LBP_NEIGHBORS_P = 8           # P = 8 pixel lân cận
-LBP_RADIUS_R = 1.0            # R = 1 bán kính vùng lân cận
-LBP_METHOD = "uniform"        # 59 bins (58 mẫu uniform + 1 mẫu non-uniform)
+# Tham số trích xuất 4 đặc trưng theo báo cáo
+HSV_BINS = (8, 4, 4)                  # 8 x 4 x 4 = 128 bins
+LBP_NEIGHBORS_P = 8                   # P = 8 pixel lân cận
+LBP_RADIUS_R = 1.0                    # R = 1 bán kính vùng lân cận
+LBP_METHOD = "uniform"                # 59 bins (58 mẫu uniform + 1 mẫu non-uniform)
 LBP_VECTOR_DIM = 59
-HU_VECTOR_DIM = 7             # 7 bất biến Hu Moments (phi_1 .. phi_7)
+HU_VECTOR_DIM = 7                     # 7 bất biến Hu Moments (phi_1 .. phi_7)
+GLCM_LEVELS = 32                      # Lượng tử hóa về 32 mức xám
+GLCM_DISTANCES = (1, 2, 3)            # Khoảng cách 1, 2 và 3 pixel
+GLCM_ANGLES_DEG = (0, 45, 90, 135)    # 4 hướng: 0°, 45°, 90°, 135°
+GLCM_VECTOR_DIM = 6                   # [contrast, dissimilarity, homogeneity, asm, energy, correlation]

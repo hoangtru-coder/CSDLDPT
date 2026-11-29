@@ -15,6 +15,9 @@ from config import (
     DEFAULT_CUB_DIR,
     DEFAULT_DB_PATH,
     DEFAULT_PROCESSED_DIR,
+    GLCM_ANGLES_DEG,
+    GLCM_DISTANCES,
+    GLCM_LEVELS,
     HSV_BINS,
     LBP_NEIGHBORS_P,
     LBP_RADIUS_R,
@@ -27,7 +30,7 @@ from src.models import BirdImageRecord
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Trích xuất 4 đặc trưng (HSV, LBP, Hu Moments, Beak/Head Ratio) và nạp 1000 ảnh chim vào CSDL."
+        description="Trích xuất 4 đặc trưng (HSV, LBP, Hu Moments, GLCM) và nạp 1000 ảnh chim vào CSDL."
     )
     parser.add_argument("--processed-dir", type=Path, default=DEFAULT_PROCESSED_DIR)
     parser.add_argument("--cub-dir", type=Path, default=DEFAULT_CUB_DIR)
@@ -48,21 +51,20 @@ def main() -> None:
     )
     print(f"      Đã ánh xạ thành công {len(metadata_list)} ảnh trong {args.processed_dir}")
 
-    print("[2/4] Đang trích xuất 4 đặc trưng (HSV, LBP, Hu Moments, Beak/Head Ratio)...")
+    print("[2/4] Đang trích xuất 4 đặc trưng (HSV, LBP, Hu Moments, GLCM)...")
     extractor = BirdFeatureExtractor(
         hsv_bins=HSV_BINS,
         lbp_neighbors_p=LBP_NEIGHBORS_P,
         lbp_radius_r=LBP_RADIUS_R,
+        glcm_levels=GLCM_LEVELS,
+        glcm_distances=GLCM_DISTANCES,
+        glcm_angles_deg=GLCM_ANGLES_DEG,
     )
 
     records = []
     t_extract_start = time.perf_counter()
     for idx, meta in enumerate(metadata_list, start=1):
-        features, (width, height) = extractor.extract_all(
-            image_path=meta.disk_path,
-            cub_parts=meta.parts,
-            cub_bbox=meta.bbox,
-        )
+        features, (width, height) = extractor.extract_all(image_path=meta.disk_path)
         records.append(
             BirdImageRecord(
                 file_name=meta.file_name,
@@ -97,21 +99,27 @@ def main() -> None:
 
     print(f"      Đã ghi {len(inserted_ids)} bản ghi ảnh + 4 bảng đặc trưng trong {t_db_elapsed:.2f}s.")
     print(f"[4/4] HOÀN TẤT (Tổng thời gian: {total_elapsed:.2f}s)")
-    print("-" * 68)
-    print(f"File CSDL          : {stats['db_path']} ({stats['db_size_kb']} KB)")
+    print("-" * 72)
+    print(f"File CSDL           : {stats['db_path']} ({stats['db_size_kb']} KB)")
     print(f"Toàn vẹn 4 đặc trưng: {'ĐẠT (100%)' if stats['is_integrity_complete'] else 'LỖI'}")
     for tbl, cnt in stats["table_counts"].items():
         print(f"  - Bảng {tbl:<20}: {cnt} bản ghi")
-    bhr = stats["beak_head_ratio_stats"]
+
+    gs = stats["glcm_stats"]
     print(
-        f"Thống kê Beak/Head Ratio: min={bhr['min']}, avg={bhr['avg']}, max={bhr['max']} "
-        f"(cub_keypoints={bhr['cub_keypoints_count']}, contour_heuristic={bhr['contour_heuristic_count']})"
+        f"Thống kê GLCM (32 mức, d=1..3, 4 hướng):\n"
+        f"  - Contrast      : min={gs['contrast_min']}, avg={gs['contrast_avg']}, max={gs['contrast_max']}\n"
+        f"  - Dissimilarity : avg={gs['dissimilarity_avg']}\n"
+        f"  - Homogeneity   : avg={gs['homogeneity_avg']}\n"
+        f"  - ASM / Energy  : avg_asm={gs['asm_avg']}, avg_energy={gs['energy_avg']}\n"
+        f"  - Correlation   : avg={gs['correlation_avg']}"
     )
     print(f"\nDanh sách {len(species_list)} loài chim đã lưu:")
     for sp in species_list:
         print(
             f"  - [{sp['species_id']:2d}] {sp['species_code']:<32} | "
-            f"{sp['image_count']:3d} ảnh | avg Beak/Head = {sp['avg_beak_head_ratio']}"
+            f"{sp['image_count']:3d} ảnh | avg Contrast={sp['avg_glcm_contrast']}, "
+            f"avg Homogeneity={sp['avg_glcm_homogeneity']}"
         )
 
 

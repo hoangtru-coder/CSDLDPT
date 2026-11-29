@@ -2,7 +2,11 @@
 -- HỆ CƠ SỞ DỮ LIỆU ĐA PHƯƠNG TIỆN - ĐỀ TÀI: LƯU TRỮ VÀ TÌM KIẾM ẢNH CHIM
 -- Hệ quản trị CSDL: SQLite 3 (tương thích chuẩn SQL)
 -- Mô tả: Lưu trữ thông tin loài chim, metadata ảnh, đường dẫn ảnh và 4 nhóm
---        đặc trưng: HSV Color Histogram, LBP Texture, Hu Moments, Beak/Head Ratio.
+--        đặc trưng theo báo cáo:
+--        1. Color Histogram (HSV)
+--        2. Texture Feature (LBP)
+--        3. Shape Feature (Hu Moments)
+--        4. Texture Features (GLCM - Gray-Level Co-occurrence Matrix)
 -- ============================================================================
 
 PRAGMA foreign_keys = ON;
@@ -116,20 +120,26 @@ CREATE TABLE IF NOT EXISTS feature_hu_moments (
 );
 
 -- ----------------------------------------------------------------------------
--- 6. BẢNG FEATURE_MORPHOLOGY: Lưu đặc trưng hình thái (Beak/Head Ratio)
---    - Công thức chính: R1 = L_beak / L_head
---    - Các tỷ lệ bổ trợ: tail_body_ratio, body_aspect_ratio
+-- 6. BẢNG FEATURE_GLCM: Lưu đặc trưng kết cấu GLCM (Gray-Level Co-occurrence Matrix)
+--    - Lượng tử hóa về 32 mức xám
+--    - Tính tại các khoảng cách d = 1, 2, 3 pixel theo 4 hướng 0°, 45°, 90°, 135°
+--    - Vector 6 chiều trung bình: [contrast, dissimilarity, homogeneity, asm, energy, correlation]
 -- ----------------------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS feature_morphology (
-    image_id           INTEGER PRIMARY KEY,
-    beak_length        REAL NOT NULL CHECK (beak_length >= 0),
-    head_length        REAL NOT NULL CHECK (head_length > 0),
-    beak_head_ratio    REAL NOT NULL CHECK (beak_head_ratio >= 0),
-    tail_body_ratio    REAL,
-    body_aspect_ratio  REAL,
-    estimation_method  TEXT NOT NULL DEFAULT 'cub_keypoints'
-                       CHECK (estimation_method IN ('cub_keypoints', 'contour_heuristic', 'manual')),
-    extracted_at       TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+CREATE TABLE IF NOT EXISTS feature_glcm (
+    image_id        INTEGER PRIMARY KEY,
+    levels          INTEGER NOT NULL DEFAULT 32 CHECK (levels > 1),
+    distances_json  TEXT NOT NULL DEFAULT '[1, 2, 3]',
+    angles_deg_json TEXT NOT NULL DEFAULT '[0, 45, 90, 135]',
+    vector_dim      INTEGER NOT NULL DEFAULT 6 CHECK (vector_dim = 6),
+    contrast        REAL NOT NULL CHECK (contrast >= 0),
+    dissimilarity   REAL NOT NULL CHECK (dissimilarity >= 0),
+    homogeneity     REAL NOT NULL CHECK (homogeneity >= 0 AND homogeneity <= 1.000001),
+    asm             REAL NOT NULL CHECK (asm >= 0 AND asm <= 1.000001),
+    energy          REAL NOT NULL CHECK (energy >= 0 AND energy <= 1.000001),
+    correlation     REAL NOT NULL CHECK (correlation >= -1.000001 AND correlation <= 1.000001),
+    vector_blob     BLOB NOT NULL,
+    vector_json     TEXT NOT NULL,
+    extracted_at    TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
     FOREIGN KEY (image_id)
         REFERENCES images(image_id)
         ON DELETE CASCADE
@@ -154,8 +164,11 @@ CREATE INDEX IF NOT EXISTS idx_hsv_dominant_hue
 CREATE INDEX IF NOT EXISTS idx_lbp_entropy
     ON feature_lbp(texture_entropy);
 
-CREATE INDEX IF NOT EXISTS idx_morphology_beak_head_ratio
-    ON feature_morphology(beak_head_ratio);
+CREATE INDEX IF NOT EXISTS idx_glcm_contrast
+    ON feature_glcm(contrast);
+
+CREATE INDEX IF NOT EXISTS idx_glcm_homogeneity
+    ON feature_glcm(homogeneity);
 
 -- ----------------------------------------------------------------------------
 -- 8. VIEW TỔNG HỢP: Truy xuất nhanh thông tin ảnh + loài + tóm tắt 4 đặc trưng
@@ -189,15 +202,17 @@ SELECT
     hu.hu7,
     hu.contour_area,
     hu.aspect_ratio      AS shape_aspect_ratio,
-    m.beak_length,
-    m.head_length,
-    m.beak_head_ratio,
-    m.tail_body_ratio,
-    m.body_aspect_ratio,
-    m.estimation_method
+    g.levels             AS glcm_levels,
+    g.vector_dim         AS glcm_dim,
+    g.contrast           AS glcm_contrast,
+    g.dissimilarity      AS glcm_dissimilarity,
+    g.homogeneity        AS glcm_homogeneity,
+    g.asm                AS glcm_asm,
+    g.energy             AS glcm_energy,
+    g.correlation        AS glcm_correlation
 FROM images i
-JOIN species s            ON i.species_id = s.species_id
-LEFT JOIN feature_hsv hsv ON i.image_id = hsv.image_id
-LEFT JOIN feature_lbp lbp ON i.image_id = lbp.image_id
+JOIN species s                  ON i.species_id = s.species_id
+LEFT JOIN feature_hsv hsv       ON i.image_id = hsv.image_id
+LEFT JOIN feature_lbp lbp       ON i.image_id = lbp.image_id
 LEFT JOIN feature_hu_moments hu ON i.image_id = hu.image_id
-LEFT JOIN feature_morphology m  ON i.image_id = m.image_id;
+LEFT JOIN feature_glcm g        ON i.image_id = g.image_id;

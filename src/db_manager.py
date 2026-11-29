@@ -2,10 +2,11 @@
 
 Cung cấp đầy đủ các chức năng:
 - Khởi tạo cấu trúc CSDL từ file schema.sql (6 bảng, khóa ngoại, chỉ mục, view).
-- Thêm mới / cập nhật / xóa ảnh chim cùng toàn bộ 4 đặc trưng (HSV, LBP, Hu Moments, Beak/Head Ratio)
+- Thêm mới / cập nhật / xóa ảnh chim cùng toàn bộ 4 đặc trưng đúng theo báo cáo
+  (HSV Color Histogram, LBP Texture, Hu Moments, GLCM Texture)
   đảm bảo tính nguyên tử (ACID transaction) và toàn vẹn tham chiếu.
 - Truy xuất dữ liệu ảnh và đặc trưng theo nhiều tiêu chí (ID, tên file, đường dẫn,
-  tên loài, khoảng đặc trưng hình thái/màu sắc, hoặc toàn bộ ma trận đặc trưng NumPy).
+  tên loài, khoảng đặc trưng màu sắc/kết cấu GLCM, hoặc toàn bộ ma trận đặc trưng NumPy).
 """
 
 from __future__ import annotations
@@ -20,10 +21,10 @@ from config import DEFAULT_DB_PATH, SCHEMA_PATH
 from .models import (
     BirdFeatures,
     BirdImageRecord,
+    GLCMFeature,
     HSVFeature,
     HuMomentsFeature,
     LBPFeature,
-    MorphologyFeature,
 )
 
 
@@ -238,30 +239,44 @@ class BirdDatabaseManager:
             ),
         )
 
-        morph = features.morphology
+        glcm = features.glcm
+        glcm_vec = glcm.vector
         cur.execute(
             """
-            INSERT INTO feature_morphology (
-                image_id, beak_length, head_length, beak_head_ratio,
-                tail_body_ratio, body_aspect_ratio, estimation_method
-            ) VALUES (?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO feature_glcm (
+                image_id, levels, distances_json, angles_deg_json, vector_dim,
+                contrast, dissimilarity, homogeneity, asm, energy, correlation,
+                vector_blob, vector_json
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(image_id) DO UPDATE SET
-                beak_length = excluded.beak_length,
-                head_length = excluded.head_length,
-                beak_head_ratio = excluded.beak_head_ratio,
-                tail_body_ratio = excluded.tail_body_ratio,
-                body_aspect_ratio = excluded.body_aspect_ratio,
-                estimation_method = excluded.estimation_method,
+                levels = excluded.levels,
+                distances_json = excluded.distances_json,
+                angles_deg_json = excluded.angles_deg_json,
+                vector_dim = excluded.vector_dim,
+                contrast = excluded.contrast,
+                dissimilarity = excluded.dissimilarity,
+                homogeneity = excluded.homogeneity,
+                asm = excluded.asm,
+                energy = excluded.energy,
+                correlation = excluded.correlation,
+                vector_blob = excluded.vector_blob,
+                vector_json = excluded.vector_json,
                 extracted_at = datetime('now', 'localtime')
             """,
             (
                 image_id,
-                float(morph.beak_length),
-                float(morph.head_length),
-                float(morph.beak_head_ratio),
-                None if morph.tail_body_ratio is None else float(morph.tail_body_ratio),
-                None if morph.body_aspect_ratio is None else float(morph.body_aspect_ratio),
-                morph.estimation_method,
+                glcm.levels,
+                json.dumps(list(glcm.distances)),
+                json.dumps(list(glcm.angles_deg)),
+                glcm.vector_dim,
+                float(glcm.contrast),
+                float(glcm.dissimilarity),
+                float(glcm.homogeneity),
+                float(glcm.asm),
+                float(glcm.energy),
+                float(glcm.correlation),
+                _array_to_blob(glcm_vec),
+                _array_to_json(glcm_vec),
             ),
         )
 
@@ -386,8 +401,6 @@ class BirdDatabaseManager:
         cub_class_id: Optional[int] = None,
         cub_image_id: Optional[int] = None,
         original_rel_path: Optional[str] = None,
-        cub_parts: Optional[Dict[int, Any]] = None,
-        cub_bbox: Optional[Any] = None,
         stored_image_path: Optional[str] = None,
         base_dir: Optional[str | Path] = None,
         overwrite: bool = False,
@@ -403,9 +416,7 @@ class BirdDatabaseManager:
         if extractor is None:
             extractor = BirdFeatureExtractor()
 
-        features, (width, height) = extractor.extract_all(
-            path, cub_parts=cub_parts, cub_bbox=cub_bbox
-        )
+        features, (width, height) = extractor.extract_all(path)
         file_size = path.stat().st_size if path.exists() else None
         file_format = path.suffix.lstrip(".").lower() or "jpg"
 
@@ -475,14 +486,17 @@ class BirdDatabaseManager:
             hu.hu1, hu.hu2, hu.hu3, hu.hu4, hu.hu5, hu.hu6, hu.hu7,
             hu.raw_hu_json, hu.vector_blob AS hu_blob,
             hu.contour_area, hu.aspect_ratio,
-            m.beak_length, m.head_length, m.beak_head_ratio,
-            m.tail_body_ratio, m.body_aspect_ratio, m.estimation_method
+            g.levels AS glcm_levels, g.distances_json AS glcm_distances_json,
+            g.angles_deg_json AS glcm_angles_deg_json,
+            g.contrast AS glcm_contrast, g.dissimilarity AS glcm_dissimilarity,
+            g.homogeneity AS glcm_homogeneity, g.asm AS glcm_asm,
+            g.energy AS glcm_energy, g.correlation AS glcm_correlation
         FROM images i
         JOIN species s             ON i.species_id = s.species_id
         JOIN feature_hsv hsv       ON i.image_id = hsv.image_id
         JOIN feature_lbp lbp       ON i.image_id = lbp.image_id
         JOIN feature_hu_moments hu ON i.image_id = hu.image_id
-        JOIN feature_morphology m  ON i.image_id = m.image_id
+        JOIN feature_glcm g        ON i.image_id = g.image_id
     """
 
     @staticmethod
@@ -512,13 +526,16 @@ class BirdDatabaseManager:
             contour_area=float(row["contour_area"]),
             aspect_ratio=float(row["aspect_ratio"]),
         )
-        morph_feat = MorphologyFeature(
-            beak_length=float(row["beak_length"]),
-            head_length=float(row["head_length"]),
-            beak_head_ratio=float(row["beak_head_ratio"]),
-            tail_body_ratio=row["tail_body_ratio"],
-            body_aspect_ratio=row["body_aspect_ratio"],
-            estimation_method=str(row["estimation_method"]),
+        glcm_feat = GLCMFeature(
+            contrast=float(row["glcm_contrast"]),
+            dissimilarity=float(row["glcm_dissimilarity"]),
+            homogeneity=float(row["glcm_homogeneity"]),
+            asm=float(row["glcm_asm"]),
+            energy=float(row["glcm_energy"]),
+            correlation=float(row["glcm_correlation"]),
+            levels=int(row["glcm_levels"]),
+            distances=tuple(int(d) for d in json.loads(row["glcm_distances_json"])),
+            angles_deg=tuple(int(a) for a in json.loads(row["glcm_angles_deg_json"])),
         )
         return BirdImageRecord(
             image_id=int(row["image_id"]),
@@ -540,7 +557,7 @@ class BirdDatabaseManager:
                 hsv=hsv_feat,
                 lbp=lbp_feat,
                 hu_moments=hu_feat,
-                morphology=morph_feat,
+                glcm=glcm_feat,
             ),
         )
 
@@ -611,17 +628,31 @@ class BirdDatabaseManager:
             ).fetchall()
         return [self._row_to_record(r) for r in rows]
 
-    def filter_by_beak_head_ratio(
-        self, min_ratio: float, max_ratio: float
+    def filter_by_glcm_contrast(
+        self, min_contrast: float, max_contrast: float
     ) -> List[BirdImageRecord]:
-        """Truy xuất các ảnh chim có tỷ lệ Beak/Head Ratio nằm trong khoảng [min_ratio, max_ratio]."""
+        """Truy xuất các ảnh chim có độ tương phản GLCM (contrast) trong [min_contrast, max_contrast]."""
         rows = self._conn.execute(
             f"""
             {self._FULL_SELECT_SQL}
-            WHERE m.beak_head_ratio BETWEEN ? AND ?
-            ORDER BY m.beak_head_ratio ASC
+            WHERE g.contrast BETWEEN ? AND ?
+            ORDER BY g.contrast ASC
             """,
-            (min_ratio, max_ratio),
+            (min_contrast, max_contrast),
+        ).fetchall()
+        return [self._row_to_record(r) for r in rows]
+
+    def filter_by_glcm_homogeneity(
+        self, min_homogeneity: float, max_homogeneity: float
+    ) -> List[BirdImageRecord]:
+        """Truy xuất các ảnh chim có độ đồng nhất GLCM (homogeneity) trong [min_homogeneity, max_homogeneity]."""
+        rows = self._conn.execute(
+            f"""
+            {self._FULL_SELECT_SQL}
+            WHERE g.homogeneity BETWEEN ? AND ?
+            ORDER BY g.homogeneity ASC
+            """,
+            (min_homogeneity, max_homogeneity),
         ).fetchall()
         return [self._row_to_record(r) for r in rows]
 
@@ -640,7 +671,7 @@ class BirdDatabaseManager:
         return [self._row_to_record(r) for r in rows]
 
     def get_all_species(self) -> List[Dict[str, Any]]:
-        """Lấy danh sách tất cả các loài chim kèm số lượng ảnh tương ứng."""
+        """Lấy danh sách tất cả các loài chim kèm số lượng ảnh và GLCM trung bình."""
         rows = self._conn.execute(
             """
             SELECT
@@ -649,10 +680,11 @@ class BirdDatabaseManager:
                 s.species_code,
                 s.species_name,
                 COUNT(i.image_id) AS image_count,
-                ROUND(AVG(m.beak_head_ratio), 4) AS avg_beak_head_ratio
+                ROUND(AVG(g.contrast), 4) AS avg_glcm_contrast,
+                ROUND(AVG(g.homogeneity), 4) AS avg_glcm_homogeneity
             FROM species s
             LEFT JOIN images i ON s.species_id = i.species_id
-            LEFT JOIN feature_morphology m ON i.image_id = m.image_id
+            LEFT JOIN feature_glcm g ON i.image_id = g.image_id
             GROUP BY s.species_id
             ORDER BY s.cub_class_id ASC, s.species_name ASC
             """
@@ -668,13 +700,13 @@ class BirdDatabaseManager:
                 hsv.vector_dim AS hsv_dim, hsv.histogram_blob AS hsv_blob,
                 lbp.vector_dim AS lbp_dim, lbp.histogram_blob AS lbp_blob,
                 hu.vector_blob AS hu_blob,
-                m.beak_head_ratio, m.tail_body_ratio, m.body_aspect_ratio
+                g.vector_dim AS glcm_dim, g.vector_blob AS glcm_blob
             FROM images i
             JOIN species s             ON i.species_id = s.species_id
             JOIN feature_hsv hsv       ON i.image_id = hsv.image_id
             JOIN feature_lbp lbp       ON i.image_id = lbp.image_id
             JOIN feature_hu_moments hu ON i.image_id = hu.image_id
-            JOIN feature_morphology m  ON i.image_id = m.image_id
+            JOIN feature_glcm g        ON i.image_id = g.image_id
             ORDER BY i.image_id ASC
             """
         ).fetchall()
@@ -688,7 +720,7 @@ class BirdDatabaseManager:
                 "hsv": np.empty((0, 0), dtype=np.float32),
                 "lbp": np.empty((0, 0), dtype=np.float32),
                 "hu_moments": np.empty((0, 7), dtype=np.float32),
-                "beak_head_ratio": np.array([], dtype=np.float32),
+                "glcm": np.empty((0, 6), dtype=np.float32),
             }
 
         image_ids = np.array([int(r["image_id"]) for r in rows], dtype=np.int64)
@@ -699,7 +731,7 @@ class BirdDatabaseManager:
         hsv_mat = np.vstack([_blob_to_array(r["hsv_blob"], int(r["hsv_dim"])) for r in rows])
         lbp_mat = np.vstack([_blob_to_array(r["lbp_blob"], int(r["lbp_dim"])) for r in rows])
         hu_mat = np.vstack([_blob_to_array(r["hu_blob"], 7) for r in rows])
-        bhr_arr = np.array([float(r["beak_head_ratio"]) for r in rows], dtype=np.float32)
+        glcm_mat = np.vstack([_blob_to_array(r["glcm_blob"], int(r["glcm_dim"])) for r in rows])
 
         return {
             "image_ids": image_ids,
@@ -709,7 +741,7 @@ class BirdDatabaseManager:
             "hsv": hsv_mat,
             "lbp": lbp_mat,
             "hu_moments": hu_mat,
-            "beak_head_ratio": bhr_arr,
+            "glcm": glcm_mat,
         }
 
     def get_database_stats(self) -> Dict[str, Any]:
@@ -722,19 +754,22 @@ class BirdDatabaseManager:
             "feature_hsv",
             "feature_lbp",
             "feature_hu_moments",
-            "feature_morphology",
+            "feature_glcm",
         ):
             counts[table] = int(cur.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0])
 
-        morph_stats = cur.execute(
+        glcm_row = cur.execute(
             """
             SELECT
-                MIN(beak_head_ratio) AS min_bhr,
-                AVG(beak_head_ratio) AS avg_bhr,
-                MAX(beak_head_ratio) AS max_bhr,
-                SUM(CASE WHEN estimation_method = 'cub_keypoints' THEN 1 ELSE 0 END) AS cub_method_count,
-                SUM(CASE WHEN estimation_method = 'contour_heuristic' THEN 1 ELSE 0 END) AS contour_method_count
-            FROM feature_morphology
+                MIN(contrast)      AS min_contrast,
+                AVG(contrast)      AS avg_contrast,
+                MAX(contrast)      AS max_contrast,
+                AVG(dissimilarity) AS avg_dissimilarity,
+                AVG(homogeneity)   AS avg_homogeneity,
+                AVG(asm)           AS avg_asm,
+                AVG(energy)        AS avg_energy,
+                AVG(correlation)   AS avg_correlation
+            FROM feature_glcm
             """
         ).fetchone()
 
@@ -743,21 +778,27 @@ class BirdDatabaseManager:
             == counts["feature_hsv"]
             == counts["feature_lbp"]
             == counts["feature_hu_moments"]
-            == counts["feature_morphology"]
+            == counts["feature_glcm"]
         )
 
         db_size_kb = round(self.db_path.stat().st_size / 1024.0, 2) if self.db_path.exists() else 0.0
+
+        def _r(val: Any) -> Optional[float]:
+            return None if val is None else round(float(val), 4)
 
         return {
             "db_path": str(self.db_path),
             "db_size_kb": db_size_kb,
             "table_counts": counts,
             "is_integrity_complete": is_complete,
-            "beak_head_ratio_stats": {
-                "min": None if morph_stats["min_bhr"] is None else round(float(morph_stats["min_bhr"]), 4),
-                "avg": None if morph_stats["avg_bhr"] is None else round(float(morph_stats["avg_bhr"]), 4),
-                "max": None if morph_stats["max_bhr"] is None else round(float(morph_stats["max_bhr"]), 4),
-                "cub_keypoints_count": int(morph_stats["cub_method_count"] or 0),
-                "contour_heuristic_count": int(morph_stats["contour_method_count"] or 0),
+            "glcm_stats": {
+                "contrast_min": _r(glcm_row["min_contrast"]),
+                "contrast_avg": _r(glcm_row["avg_contrast"]),
+                "contrast_max": _r(glcm_row["max_contrast"]),
+                "dissimilarity_avg": _r(glcm_row["avg_dissimilarity"]),
+                "homogeneity_avg": _r(glcm_row["avg_homogeneity"]),
+                "asm_avg": _r(glcm_row["avg_asm"]),
+                "energy_avg": _r(glcm_row["avg_energy"]),
+                "correlation_avg": _r(glcm_row["avg_correlation"]),
             },
         }

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Optional
+from typing import Optional, Tuple
 import numpy as np
 
 
@@ -82,23 +82,62 @@ class HuMomentsFeature:
 
 
 @dataclass
-class MorphologyFeature:
-    beak_length: float
-    head_length: float
-    beak_head_ratio: float
-    tail_body_ratio: Optional[float] = None
-    body_aspect_ratio: Optional[float] = None
-    estimation_method: str = "cub_keypoints"
+class GLCMFeature:
+    """Đặc trưng kết cấu GLCM gồm 6 chiều trung bình trên các khoảng cách & hướng."""
+
+    contrast: float
+    dissimilarity: float
+    homogeneity: float
+    asm: float
+    energy: float
+    correlation: float
+    levels: int = 32
+    distances: Tuple[int, ...] = (1, 2, 3)
+    angles_deg: Tuple[int, ...] = (0, 45, 90, 135)
 
     def __post_init__(self) -> None:
-        if self.head_length <= 0 or not np.isfinite(self.head_length):
-            raise ValueError(f"head_length phải > 0, nhận được: {self.head_length}")
-        if self.beak_length < 0 or not np.isfinite(self.beak_length):
-            raise ValueError(f"beak_length phải >= 0, nhận được: {self.beak_length}")
-        if self.beak_head_ratio < 0 or not np.isfinite(self.beak_head_ratio):
-            raise ValueError(f"beak_head_ratio phải >= 0, nhận được: {self.beak_head_ratio}")
-        if self.estimation_method not in ("cub_keypoints", "contour_heuristic", "manual"):
-            raise ValueError(f"estimation_method không hợp lệ: {self.estimation_method}")
+        self.distances = tuple(int(d) for d in self.distances)
+        self.angles_deg = tuple(int(a) for a in self.angles_deg)
+        if self.levels <= 0:
+            raise ValueError(f"Số mức xám GLCM phải > 0, nhận được: {self.levels}")
+        if not self.distances:
+            raise ValueError("Danh sách khoảng cách GLCM không được rỗng.")
+        if not self.angles_deg:
+            raise ValueError("Danh sách góc hướng GLCM không được rỗng.")
+
+        vals = (
+            self.contrast,
+            self.dissimilarity,
+            self.homogeneity,
+            self.asm,
+            self.energy,
+            self.correlation,
+        )
+        if not all(np.isfinite(v) for v in vals):
+            raise ValueError("Vector đặc trưng GLCM chứa giá trị NaN hoặc Inf.")
+        if self.contrast < 0 or self.dissimilarity < 0 or self.homogeneity < 0 or self.asm < 0 or self.energy < 0:
+            raise ValueError("Các thông số contrast, dissimilarity, homogeneity, asm, energy phải >= 0.")
+        if self.correlation < -1.0001 or self.correlation > 1.0001:
+            raise ValueError(f"correlation phải nằm trong [-1, 1], nhận được: {self.correlation}")
+
+    @property
+    def vector(self) -> np.ndarray:
+        """Trả về vector đặc trưng GLCM 6 chiều float32."""
+        return np.array(
+            [
+                self.contrast,
+                self.dissimilarity,
+                self.homogeneity,
+                self.asm,
+                self.energy,
+                self.correlation,
+            ],
+            dtype=np.float32,
+        )
+
+    @property
+    def vector_dim(self) -> int:
+        return 6
 
 
 @dataclass
@@ -106,7 +145,7 @@ class BirdFeatures:
     hsv: HSVFeature
     lbp: LBPFeature
     hu_moments: HuMomentsFeature
-    morphology: MorphologyFeature
+    glcm: GLCMFeature
 
 
 @dataclass
