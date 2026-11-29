@@ -275,24 +275,27 @@ class TestBirdDatabase(unittest.TestCase):
         self.assertLessEqual(g_tex.correlation, 1.0)
 
     def test_07_extract_real_image_and_store(self) -> None:
-        sample_img = DEFAULT_PROCESSED_DIR / "bird_1.jpg"
-        if not sample_img.exists():
-            self.skipTest(f"Không tìm thấy ảnh thật tại {sample_img}")
+        if not DEFAULT_PROCESSED_DIR.exists():
+            self.skipTest(f"Không tìm thấy thư mục ảnh thật tại {DEFAULT_PROCESSED_DIR}")
+        jpgs = sorted(DEFAULT_PROCESSED_DIR.glob("*.jpg"))
+        if not jpgs:
+            self.skipTest(f"Không tìm thấy ảnh *.jpg trong {DEFAULT_PROCESSED_DIR}")
+        sample_img = jpgs[0]
 
         extractor = BirdFeatureExtractor()
         img_id = self.db.add_bird_image_from_path(
             image_path=sample_img,
-            species_name="Black footed Albatross",
-            species_code="001.Black_footed_Albatross",
-            cub_class_id=1,
+            species_name="Red winged Blackbird",
+            species_code="010.Red_winged_Blackbird",
+            cub_class_id=10,
             extractor=extractor,
         )
         fetched = self.db.get_image_by_id(img_id)
         self.assertIsNotNone(fetched)
         assert fetched is not None
-        self.assertEqual(fetched.image_path, "Processed_Birds/bird_1.jpg")
-        self.assertEqual(fetched.width, 256)
-        self.assertEqual(fetched.height, 256)
+        self.assertEqual(fetched.image_path, f"{DEFAULT_PROCESSED_DIR.name}/{sample_img.name}")
+        self.assertEqual(fetched.width, 320)
+        self.assertEqual(fetched.height, 240)
         self.assertAlmostEqual(float(fetched.features.hsv.histogram.sum()), 1.0, places=4)
         self.assertAlmostEqual(float(fetched.features.lbp.histogram.sum()), 1.0, places=4)
         self.assertEqual(fetched.features.hu_moments.log_moments.shape, (7,))
@@ -302,32 +305,33 @@ class TestBirdDatabase(unittest.TestCase):
         self.assertLessEqual(fetched.features.glcm.homogeneity, 1.0)
 
 
-class TestPopulated1000BirdsDatabase(unittest.TestCase):
-    """Kiểm tra trực tiếp file CSDL hoàn chỉnh chứa 1000 ảnh (sau khi chạy populate_db.py)."""
+class TestPopulatedBirdsDatabase(unittest.TestCase):
+    """Kiểm tra trực tiếp file CSDL hoàn chỉnh chứa bộ ảnh Filtered_Perched_Birds (1039 ảnh)."""
 
-    def test_1000_birds_integrity(self) -> None:
+    def test_populated_birds_integrity(self) -> None:
         if not DEFAULT_DB_PATH.exists():
             self.skipTest(f"Chưa chạy scripts/populate_db.py để tạo {DEFAULT_DB_PATH}")
 
         with BirdDatabaseManager(DEFAULT_DB_PATH) as db:
             stats = db.get_database_stats()
             self.assertTrue(stats["is_integrity_complete"])
-            self.assertEqual(stats["table_counts"]["images"], 1000)
-            self.assertEqual(stats["table_counts"]["feature_hsv"], 1000)
-            self.assertEqual(stats["table_counts"]["feature_lbp"], 1000)
-            self.assertEqual(stats["table_counts"]["feature_hu_moments"], 1000)
-            self.assertEqual(stats["table_counts"]["feature_glcm"], 1000)
-            self.assertGreaterEqual(stats["table_counts"]["species"], 20)
+            n_images = stats["table_counts"]["images"]
+            self.assertGreaterEqual(n_images, 1000)
+            self.assertEqual(stats["table_counts"]["feature_hsv"], n_images)
+            self.assertEqual(stats["table_counts"]["feature_lbp"], n_images)
+            self.assertEqual(stats["table_counts"]["feature_hu_moments"], n_images)
+            self.assertEqual(stats["table_counts"]["feature_glcm"], n_images)
+            self.assertGreaterEqual(stats["table_counts"]["species"], 100)
 
             mats = db.get_feature_matrices()
-            self.assertEqual(mats["hsv"].shape, (1000, 128))
-            self.assertEqual(mats["lbp"].shape, (1000, 59))
-            self.assertEqual(mats["hu_moments"].shape, (1000, 7))
-            self.assertEqual(mats["glcm"].shape, (1000, 6))
+            self.assertEqual(mats["hsv"].shape, (n_images, 128))
+            self.assertEqual(mats["lbp"].shape, (n_images, 59))
+            self.assertEqual(mats["hu_moments"].shape, (n_images, 7))
+            self.assertEqual(mats["glcm"].shape, (n_images, 6))
 
-            # Đảm bảo tất cả đường dẫn ảnh đều lưu dạng tương đối portable (Processed_Birds/bird_i.jpg)
+            # Đảm bảo tất cả đường dẫn ảnh đều lưu dạng tương đối portable (Filtered_Perched_Birds/...)
             for p in mats["image_paths"]:
-                self.assertTrue(p.startswith("Processed_Birds/"))
+                self.assertTrue(p.startswith("Filtered_Perched_Birds/"))
                 self.assertFalse(Path(p).is_absolute())
 
             self.assertTrue(np.all(np.isfinite(mats["hsv"])))

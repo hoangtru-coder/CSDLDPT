@@ -160,8 +160,8 @@ class BirdImageRecord:
     cub_class_id: Optional[int] = None
     cub_image_id: Optional[int] = None
     original_rel_path: Optional[str] = None
-    width: int = 256
-    height: int = 256
+    width: int = 320
+    height: int = 240
     file_format: str = "jpg"
     file_size_bytes: Optional[int] = None
     orientation: str = "right"

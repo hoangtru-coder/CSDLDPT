@@ -1,4 +1,4 @@
-"""Script nạp toàn bộ 1000 ảnh chim từ Processed_Birds & trích xuất 4 đặc trưng vào CSDL."""
+"""Script nạp toàn bộ bộ ảnh chim đậu Filtered_Perched_Birds & trích xuất 4 đặc trưng vào CSDL."""
 
 from __future__ import annotations
 
@@ -14,6 +14,7 @@ if str(PROJECT_ROOT) not in sys.path:
 from config import (
     DEFAULT_CUB_DIR,
     DEFAULT_DB_PATH,
+    DEFAULT_METADATA_CSV,
     DEFAULT_PROCESSED_DIR,
     GLCM_ANGLES_DEG,
     GLCM_DISTANCES,
@@ -30,12 +31,18 @@ from src.models import BirdImageRecord
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Trích xuất 4 đặc trưng (HSV, LBP, Hu Moments, GLCM) và nạp 1000 ảnh chim vào CSDL."
+        description="Trích xuất 4 đặc trưng (HSV, LBP, Hu Moments, GLCM) và nạp toàn bộ ảnh chim vào CSDL."
     )
     parser.add_argument("--processed-dir", type=Path, default=DEFAULT_PROCESSED_DIR)
+    parser.add_argument("--metadata-csv", type=Path, default=DEFAULT_METADATA_CSV)
     parser.add_argument("--cub-dir", type=Path, default=DEFAULT_CUB_DIR)
     parser.add_argument("--db", type=Path, default=DEFAULT_DB_PATH)
-    parser.add_argument("--limit", type=int, default=1000)
+    parser.add_argument(
+        "--limit",
+        type=int,
+        default=0,
+        help="Giới hạn số ảnh nạp vào CSDL (0 = nạp toàn bộ thư mục ảnh).",
+    )
     parser.add_argument("--reset", action="store_true", help="Tạo mới hoàn toàn file CSDL.")
     args = parser.parse_args()
 
@@ -43,11 +50,12 @@ def main() -> None:
         args.db.unlink()
 
     t0 = time.perf_counter()
-    print(f"[1/4] Đang đọc metadata từ CUB_200_2011: {args.cub_dir}")
+    print(f"[1/4] Đang đọc metadata từ: {args.metadata_csv}")
     metadata_list = load_processed_birds_metadata(
         processed_dir=args.processed_dir,
         cub_dir=args.cub_dir,
-        max_images=args.limit,
+        metadata_csv=args.metadata_csv,
+        max_images=args.limit if args.limit > 0 else None,
     )
     print(f"      Đã ánh xạ thành công {len(metadata_list)} ảnh trong {args.processed_dir}")
 
@@ -68,7 +76,7 @@ def main() -> None:
         records.append(
             BirdImageRecord(
                 file_name=meta.file_name,
-                image_path=meta.image_path,  # Đường dẫn tương đối: Processed_Birds/bird_i.jpg
+                image_path=meta.image_path,  # Đường dẫn tương đối: Filtered_Perched_Birds/...
                 species_name=meta.species_name,
                 species_code=meta.species_code,
                 cub_class_id=meta.cub_class_id,
@@ -114,10 +122,11 @@ def main() -> None:
         f"  - ASM / Energy  : avg_asm={gs['asm_avg']}, avg_energy={gs['energy_avg']}\n"
         f"  - Correlation   : avg={gs['correlation_avg']}"
     )
-    print(f"\nDanh sách {len(species_list)} loài chim đã lưu:")
-    for sp in species_list:
+    print(f"\nTổng số loài chim đã lưu: {len(species_list)} loài (hiển thị 15 loài có nhiều ảnh nhất):")
+    top_species = sorted(species_list, key=lambda s: (-s["image_count"], s["species_name"]))[:15]
+    for sp in top_species:
         print(
-            f"  - [{sp['species_id']:2d}] {sp['species_code']:<32} | "
+            f"  - [{sp['species_id']:3d}] {str(sp['species_code']):<34} | "
             f"{sp['image_count']:3d} ảnh | avg Contrast={sp['avg_glcm_contrast']}, "
             f"avg Homogeneity={sp['avg_glcm_homogeneity']}"
         )

@@ -32,13 +32,14 @@ def main() -> None:
             print(f"  - {tbl:<20}: {cnt} bản ghi")
 
         print("\n" + "=" * 72)
-        print("2. TRUY XUẤT CHI TIẾT 1 ẢNH THEO TÊN FILE ('bird_1.jpg')")
+        print("2. TRUY XUẤT CHI TIẾT 1 ẢNH ĐẦU TIÊN TRONG CSDL (image_id = 1)")
         print("=" * 72)
-        rec = db.get_image_by_filename("bird_1.jpg")
+        rec = db.get_image_by_id(1)
         if rec is None:
-            print("Không tìm thấy bird_1.jpg!")
+            print("CSDL chưa có dữ liệu ảnh!")
             return
         print(f"Image ID     : {rec.image_id} (CUB ID: {rec.cub_image_id})")
+        print(f"Tên file     : {rec.file_name}")
         print(f"Tên loài     : {rec.species_name} ({rec.species_code})")
         print(f"Đường dẫn    : {rec.image_path}")
         print(f"Kích thước   : {rec.width}x{rec.height} ({rec.file_format}), hướng={rec.orientation}")
@@ -67,13 +68,13 @@ def main() -> None:
         )
 
         print("\n" + "=" * 72)
-        print("3. TRUY XUẤT DANH SÁCH ẢNH THEO TÊN LOÀI (chứa 'Albatross')")
+        print("3. TRUY XUẤT DANH SÁCH ẢNH THEO TÊN LOÀI (chứa 'Blackbird')")
         print("=" * 72)
-        albatross_imgs = db.get_images_by_species("Albatross")
-        print(f"Tìm thấy {len(albatross_imgs)} ảnh thuộc nhóm loài 'Albatross'. 5 ảnh đầu tiên:")
-        for item in albatross_imgs[:5]:
+        species_imgs = db.get_images_by_species("Blackbird")
+        print(f"Tìm thấy {len(species_imgs)} ảnh thuộc nhóm loài 'Blackbird'. 5 ảnh đầu tiên:")
+        for item in species_imgs[:5]:
             print(
-                f"  - ID={item.image_id:4d} | {item.file_name:<12} | {item.species_name:<25} | "
+                f"  - ID={item.image_id:4d} | {item.file_name:<38} | {item.species_name:<26} | "
                 f"Contrast={item.features.glcm.contrast:.4f}, Homog={item.features.glcm.homogeneity:.4f}"
             )
 
@@ -84,7 +85,7 @@ def main() -> None:
         print(f"Tìm thấy {len(filtered)} ảnh. 5 ảnh mẫu:")
         for item in filtered[:5]:
             print(
-                f"  - ID={item.image_id:4d} | {item.file_name:<12} | {item.species_name:<25} | "
+                f"  - ID={item.image_id:4d} | {item.file_name:<38} | {item.species_name:<26} | "
                 f"Contrast={item.features.glcm.contrast:.4f}, Energy={item.features.glcm.energy:.4f}"
             )
 

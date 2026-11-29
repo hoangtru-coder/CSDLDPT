@@ -1,4 +1,4 @@
-"""Module trích xuất 4 đặc trưng từ ảnh chim 256x256 đúng theo báo cáo:
+"""Module trích xuất 4 đặc trưng từ ảnh chim (mặc định 320x240) đúng theo báo cáo:
 1. Color Histogram (HSV)
 2. Texture Feature (LBP - Local Binary Patterns, P=8, R=1, uniform 59 bins)
 3. Shape Feature (7 Hu Moments trên vùng mặt nạ đối tượng chim)

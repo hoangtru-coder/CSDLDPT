@@ -1,6 +1,6 @@
 # Hệ Cơ Sở Dữ Liệu Lưu Trữ Ảnh Chim và 4 Đặc Trưng Đa Phương Tiện
 
-Dự án xây dựng hoàn chỉnh tầng Cơ Sở Dữ Liệu (SQLite 3 + Python) cho bài tập lớn môn **Hệ Cơ Sở Dữ Liệu Đa Phương Tiện** — Đề tài: *Xây dựng hệ CSDL lưu trữ và tìm kiếm ảnh chim* (1000 ảnh chuẩn hóa 256×256 từ bộ dữ liệu `CUB-200-2011`), tuân thủ đúng 4 nhóm đặc trưng trong báo cáo: **HSV Color Histogram**, **LBP Texture**, **Hu Moments** và **GLCM Texture**.
+Dự án xây dựng hoàn chỉnh tầng Cơ Sở Dữ Liệu (SQLite 3 + Python) cho bài tập lớn môn **Hệ Cơ Sở Dữ Liệu Đa Phương Tiện** — Đề tài: *Xây dựng hệ CSDL lưu trữ và tìm kiếm ảnh chim*, sử dụng bộ ảnh chim đậu `Filtered_Perched_Birds` (**1.039 ảnh chuẩn hóa 320×240**, chụp ngang thân, hướng đầu sang phải, **127 loài** lọc từ `CUB-200-2011`), tuân thủ đúng 4 nhóm đặc trưng trong báo cáo: **HSV Color Histogram**, **LBP Texture**, **Hu Moments** và **GLCM Texture**.
 
 ---
 
@@ -9,21 +9,22 @@ Dự án xây dựng hoàn chỉnh tầng Cơ Sở Dữ Liệu (SQLite 3 + Pytho
 ```text
 bird_cbir_db/
 ├── config.py                  # Cấu hình đường dẫn dataset, file CSDL và tham số 4 đặc trưng
+├── requirements.txt           # Danh sách thư viện Python cần thiết (numpy, opencv-python)
 ├── sql/
 │   └── schema.sql             # Script DDL khởi tạo 6 bảng, ràng buộc, chỉ mục và view
 ├── src/
 │   ├── models.py              # Dataclass: BirdImageRecord, HSVFeature, LBPFeature, HuMomentsFeature, GLCMFeature
-│   ├── cub_metadata.py        # Ánh xạ 1-1 từ bird_1.jpg..bird_1000.jpg sang danh mục loài CUB-200-2011
+│   ├── cub_metadata.py        # Đọc metadata từ Filtered_Perched_Birds_metadata.csv (1039 ảnh, 127 loài)
 │   ├── feature_extractor.py   # Bộ trích xuất 4 đặc trưng (HSV, LBP, Hu Moments, GLCM)
 │   └── db_manager.py          # Lớp BirdDatabaseManager (thêm, cập nhật, xóa, truy xuất, thống kê)
 ├── scripts/
 │   ├── init_db.py             # Khởi tạo file CSDL trống từ schema.sql
-│   ├── populate_db.py         # Trích xuất 4 đặc trưng và nạp toàn bộ 1000 ảnh vào CSDL
+│   ├── populate_db.py         # Trích xuất 4 đặc trưng và nạp toàn bộ 1.039 ảnh vào CSDL
 │   └── demo_query.py          # Minh họa truy xuất ảnh, lọc đặc trưng và tải ma trận NumPy
 ├── tests/
-│   └── test_database.py       # Bộ 8 bài kiểm thử tự động (CRUD, GLCM, ràng buộc, toàn vẹn 1000 ảnh)
+│   └── test_database.py       # Bộ 8 bài kiểm thử tự động (CRUD, GLCM, ràng buộc, toàn vẹn 1.039 ảnh)
 └── data/
-    └── bird_database.db       # File CSDL SQLite hoàn chỉnh (1000 ảnh, 21 loài, đủ 4 đặc trưng)
+    └── bird_database.db       # File CSDL SQLite hoàn chỉnh (1.039 ảnh, 127 loài, đủ 4 đặc trưng)
 ```
 
 ---
@@ -129,7 +130,7 @@ erDiagram
 
 | Bảng | Đặc trưng | Kích thước / Kiểu lưu trữ | Ghi chú kỹ thuật theo báo cáo |
 | :--- | :--- | :--- | :--- |
-| `feature_hsv` | Color Histogram (HSV) | 128 chiều (`8×4×4`), `BLOB` float32 + `JSON` | Loại viền đệm đen, ưu tiên vùng chim, chuẩn hóa L1 ($\sum \hat{H}(b)=1$) |
+| `feature_hsv` | Color Histogram (HSV) | 128 chiều (`8×4×4`), `BLOB` float32 + `JSON` | Ưu tiên vùng đối tượng chim, chuẩn hóa L1 ($\sum \hat{H}(b)=1$) |
 | `feature_lbp` | Texture Feature (LBP) | 59 chiều (`P=8, R=1, uniform`), `BLOB` float32 + `JSON` | Tính theo $LBP_{8,1} = \sum_{p=0}^7 s(g_p - g_c)2^p$, lưu thêm `entropy` & `energy` |
 | `feature_hu_moments` | Shape Feature (Hu Moments) | 7 giá trị (`hu1..hu7`), `BLOB` float32 + `raw_hu_json` | Biến đổi log bảo toàn dấu $-\operatorname{sign}(h_i)\log_{10}(\|h_i\|)$ |
 | `feature_glcm` | Texture Features (GLCM) | 6 chiều (`contrast`, `dissimilarity`, `homogeneity`, `asm`, `energy`, `correlation`), `BLOB` float32 + `JSON` | Lượng tử hóa 32 mức xám; khoảng cách $d \in \{1, 2, 3\}$; 4 hướng $0^\circ, 45^\circ, 90^\circ, 135^\circ$; lấy trung bình trên 12 ma trận GLCM |
@@ -138,12 +139,17 @@ erDiagram
 
 ## 3. Hướng dẫn chạy
 
+### Cài đặt thư viện
+```powershell
+pip install -r requirements.txt
+```
+
 ### Khởi tạo CSDL trống
 ```powershell
 python scripts/init_db.py --reset
 ```
 
-### Nạp toàn bộ 1000 ảnh & trích xuất 4 đặc trưng vào CSDL
+### Nạp toàn bộ 1.039 ảnh & trích xuất 4 đặc trưng vào CSDL
 ```powershell
 python scripts/populate_db.py --reset
 ```
@@ -163,27 +169,27 @@ python -m unittest discover -s tests -v
 ## 4. Ví dụ tích hợp API cho module tìm kiếm ảnh tương đồng (Bước 4)
 
 > **Lưu ý khi chia sẻ `bird_database.db` sang máy thành viên khác trong nhóm:**
-> Cột `images.image_path` đã được lưu dưới dạng **đường dẫn tương đối** (ví dụ `Processed_Birds/bird_1.jpg`). Khi hiển thị ảnh trên giao diện, chỉ cần ghép với thư mục chứa dữ liệu trên máy người dùng bằng `BirdDatabaseManager.resolve_image_path(image_path, dataset_root)` (hoặc ghép `file_name` với thư mục `Processed_Birds` trên máy đó).
+> Cột `images.image_path` đã được lưu dưới dạng **đường dẫn tương đối** (ví dụ `Filtered_Perched_Birds/bird_0001_Red_winged_Blackbird.jpg`). Khi hiển thị ảnh trên giao diện, chỉ cần ghép với thư mục chứa dữ liệu trên máy người dùng bằng `BirdDatabaseManager.resolve_image_path(image_path, dataset_root)`.
 
 ```python
 from src.db_manager import BirdDatabaseManager
 
-DATASET_ROOT = r"D:\MyFolder\BirdDataset"  # Thư mục chứa Processed_Birds trên máy của bạn
+DATASET_ROOT = r"D:\MyFolder\BirdDataset"  # Thư mục chứa Filtered_Perched_Birds trên máy của bạn
 
 with BirdDatabaseManager() as db:
     # 1. Truy xuất chi tiết 1 ảnh kèm 4 đặc trưng chính (HSV, LBP, Hu Moments, GLCM)
-    bird = db.get_image_by_filename("bird_1.jpg")
+    bird = db.get_image_by_id(1)
     full_img_path = db.resolve_image_path(bird.image_path, DATASET_ROOT)
     print(bird.species_name, bird.image_path, "->", full_img_path)
     print("GLCM 6D vector:", bird.features.glcm.vector)
 
     # 2. Thêm nhanh 1 ảnh mới (tự động trích xuất 4 đặc trưng, lưu đường dẫn tương đối)
-    # new_id = db.add_bird_image_from_path("path/to/Processed_Birds/new_bird.jpg", species_name="Cardinal")
+    # new_id = db.add_bird_image_from_path("path/to/Filtered_Perched_Birds/new_bird.jpg", species_name="Cardinal")
 
-    # 3. Tải toàn bộ 4 ma trận đặc trưng của 1000 ảnh để tính độ tương đồng Top-5
+    # 3. Tải toàn bộ 4 ma trận đặc trưng của 1.039 ảnh để tính độ tương đồng Top-5
     mats = db.get_feature_matrices()
-    hsv_matrix = mats["hsv"]               # shape (1000, 128)
-    lbp_matrix = mats["lbp"]               # shape (1000, 59)
-    hu_matrix = mats["hu_moments"]         # shape (1000, 7)
-    glcm_matrix = mats["glcm"]             # shape (1000, 6)
+    hsv_matrix = mats["hsv"]               # shape (1039, 128)
+    lbp_matrix = mats["lbp"]               # shape (1039, 59)
+    hu_matrix = mats["hu_moments"]         # shape (1039, 7)
+    glcm_matrix = mats["glcm"]             # shape (1039, 6)
 ```

@@ -33,8 +33,8 @@ CREATE TABLE IF NOT EXISTS images (
     file_name         TEXT NOT NULL,
     image_path        TEXT NOT NULL UNIQUE,
     original_rel_path TEXT,
-    width             INTEGER NOT NULL DEFAULT 256 CHECK (width > 0),
-    height            INTEGER NOT NULL DEFAULT 256 CHECK (height > 0),
+    width             INTEGER NOT NULL DEFAULT 320 CHECK (width > 0),
+    height            INTEGER NOT NULL DEFAULT 240 CHECK (height > 0),
     file_format       TEXT NOT NULL DEFAULT 'jpg',
     file_size_bytes   INTEGER CHECK (file_size_bytes >= 0),
     orientation       TEXT NOT NULL DEFAULT 'right'
