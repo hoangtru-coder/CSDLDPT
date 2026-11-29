@@ -1,0 +1,763 @@
+"""Lớp quản trị Cơ Sở Dữ Liệu SQLite cho hệ thống lưu trữ và tìm kiếm ảnh chim.
+
+Cung cấp đầy đủ các chức năng:
+- Khởi tạo cấu trúc CSDL từ file schema.sql (6 bảng, khóa ngoại, chỉ mục, view).
+- Thêm mới / cập nhật / xóa ảnh chim cùng toàn bộ 4 đặc trưng (HSV, LBP, Hu Moments, Beak/Head Ratio)
+  đảm bảo tính nguyên tử (ACID transaction) và toàn vẹn tham chiếu.
+- Truy xuất dữ liệu ảnh và đặc trưng theo nhiều tiêu chí (ID, tên file, đường dẫn,
+  tên loài, khoảng đặc trưng hình thái/màu sắc, hoặc toàn bộ ma trận đặc trưng NumPy).
+"""
+
+from __future__ import annotations
+
+import json
+import sqlite3
+from pathlib import Path
+from typing import Any, Dict, Iterable, List, Optional
+import numpy as np
+
+from config import DEFAULT_DB_PATH, SCHEMA_PATH
+from .models import (
+    BirdFeatures,
+    BirdImageRecord,
+    HSVFeature,
+    HuMomentsFeature,
+    LBPFeature,
+    MorphologyFeature,
+)
+
+
+def _array_to_blob(arr: np.ndarray) -> bytes:
+    """Chuyển vector NumPy sang chuỗi byte float32 để lưu vào cột BLOB."""
+    return np.ascontiguousarray(arr, dtype=np.float32).tobytes()
+
+
+def _blob_to_array(blob: bytes, expected_dim: int) -> np.ndarray:
+    """Giải mã cột BLOB về vector NumPy float32."""
+    arr = np.frombuffer(blob, dtype=np.float32).copy()
+    if arr.size != expected_dim:
+        raise ValueError(f"Kích thước BLOB giải mã ({arr.size}) khác vector_dim ({expected_dim}).")
+    return arr
+
+
+def _array_to_json(arr: np.ndarray, decimals: int = 6) -> str:
+    """Chuyển vector sang chuỗi JSON gọn gàng để kiểm tra trực quan."""
+    return json.dumps([round(float(x), decimals) for x in arr.ravel()])
+
+
+class BirdDatabaseManager:
+    """Quản trị kết nối, ghi và truy xuất CSDL ảnh chim & 4 đặc trưng."""
+
+    def __init__(
+        self,
+        db_path: str | Path = DEFAULT_DB_PATH,
+        schema_path: str | Path = SCHEMA_PATH,
+    ) -> None:
+        self.db_path = Path(db_path)
+        self.schema_path = Path(schema_path)
+        self.db_path.parent.mkdir(parents=True, exist_ok=True)
+        self._conn = sqlite3.connect(str(self.db_path))
+        self._conn.row_factory = sqlite3.Row
+        self._configure_connection()
+
+    def _configure_connection(self) -> None:
+        self._conn.execute("PRAGMA foreign_keys = ON;")
+        self._conn.execute("PRAGMA journal_mode = DELETE;")
+        self._conn.execute("PRAGMA synchronous = NORMAL;")
+
+    def close(self) -> None:
+        if self._conn is not None:
+            self._conn.close()
+            self._conn = None  # type: ignore[assignment]
+
+    def __enter__(self) -> "BirdDatabaseManager":
+        return self
+
+    def __exit__(self, exc_type, exc_val, exc_tb) -> None:
+        self.close()
+
+    # ------------------------------------------------------------------
+    # 1. Khởi tạo cấu trúc CSDL
+    # ------------------------------------------------------------------
+    def initialize_schema(self) -> None:
+        """Thực thi file SQL DDL để tạo các bảng, chỉ mục và view."""
+        if not self.schema_path.exists():
+            raise FileNotFoundError(f"Không tìm thấy file schema SQL: {self.schema_path}")
+        sql_script = self.schema_path.read_text(encoding="utf-8")
+        self._conn.executescript(sql_script)
+        self._conn.execute("PRAGMA foreign_keys = ON;")
+        self._conn.commit()
+
+    # ------------------------------------------------------------------
+    # 2. Chức năng THÊM / CẬP NHẬT / XÓA dữ liệu ảnh và 4 đặc trưng
+    # ------------------------------------------------------------------
+    def get_or_create_species(
+        self,
+        species_name: str,
+        species_code: Optional[str] = None,
+        cub_class_id: Optional[int] = None,
+        description: Optional[str] = None,
+        commit: bool = True,
+    ) -> int:
+        """Lấy species_id nếu loài đã tồn tại, ngược lại thêm mới vào bảng species."""
+        cur = self._conn.cursor()
+
+        if species_code is not None:
+            row = cur.execute(
+                "SELECT species_id FROM species WHERE species_code = ?",
+                (species_code,),
+            ).fetchone()
+            if row is not None:
+                return int(row["species_id"])
+
+        row = cur.execute(
+            "SELECT species_id FROM species WHERE lower(species_name) = lower(?)",
+            (species_name.strip(),),
+        ).fetchone()
+        if row is not None:
+            return int(row["species_id"])
+
+        cur.execute(
+            """
+            INSERT INTO species (cub_class_id, species_code, species_name, description)
+            VALUES (?, ?, ?, ?)
+            """,
+            (cub_class_id, species_code, species_name.strip(), description),
+        )
+        if commit:
+            self._conn.commit()
+        return int(cur.lastrowid)
+
+    def _upsert_four_features(self, cur: sqlite3.Cursor, image_id: int, features: BirdFeatures) -> None:
+        """Ghi (hoặc ghi đè) đồng bộ cả 4 bảng đặc trưng cho một image_id."""
+        hsv = features.hsv
+        cur.execute(
+            """
+            INSERT INTO feature_hsv (
+                image_id, h_bins, s_bins, v_bins, vector_dim,
+                histogram_blob, histogram_json,
+                dominant_hue, mean_h, mean_s, mean_v, is_normalized
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(image_id) DO UPDATE SET
+                h_bins = excluded.h_bins,
+                s_bins = excluded.s_bins,
+                v_bins = excluded.v_bins,
+                vector_dim = excluded.vector_dim,
+                histogram_blob = excluded.histogram_blob,
+                histogram_json = excluded.histogram_json,
+                dominant_hue = excluded.dominant_hue,
+                mean_h = excluded.mean_h,
+                mean_s = excluded.mean_s,
+                mean_v = excluded.mean_v,
+                is_normalized = excluded.is_normalized,
+                extracted_at = datetime('now', 'localtime')
+            """,
+            (
+                image_id,
+                hsv.h_bins,
+                hsv.s_bins,
+                hsv.v_bins,
+                hsv.vector_dim,
+                _array_to_blob(hsv.histogram),
+                _array_to_json(hsv.histogram),
+                float(hsv.dominant_hue),
+                float(hsv.mean_h),
+                float(hsv.mean_s),
+                float(hsv.mean_v),
+                1 if hsv.is_normalized else 0,
+            ),
+        )
+
+        lbp = features.lbp
+        cur.execute(
+            """
+            INSERT INTO feature_lbp (
+                image_id, neighbors_p, radius_r, method, vector_dim,
+                histogram_blob, histogram_json,
+                texture_entropy, texture_energy
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(image_id) DO UPDATE SET
+                neighbors_p = excluded.neighbors_p,
+                radius_r = excluded.radius_r,
+                method = excluded.method,
+                vector_dim = excluded.vector_dim,
+                histogram_blob = excluded.histogram_blob,
+                histogram_json = excluded.histogram_json,
+                texture_entropy = excluded.texture_entropy,
+                texture_energy = excluded.texture_energy,
+                extracted_at = datetime('now', 'localtime')
+            """,
+            (
+                image_id,
+                lbp.neighbors_p,
+                float(lbp.radius_r),
+                lbp.method,
+                lbp.vector_dim,
+                _array_to_blob(lbp.histogram),
+                _array_to_json(lbp.histogram),
+                float(lbp.texture_entropy),
+                float(lbp.texture_energy),
+            ),
+        )
+
+        hu = features.hu_moments
+        m = hu.log_moments
+        cur.execute(
+            """
+            INSERT INTO feature_hu_moments (
+                image_id, hu1, hu2, hu3, hu4, hu5, hu6, hu7,
+                raw_hu_json, vector_blob, contour_area, aspect_ratio
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(image_id) DO UPDATE SET
+                hu1 = excluded.hu1,
+                hu2 = excluded.hu2,
+                hu3 = excluded.hu3,
+                hu4 = excluded.hu4,
+                hu5 = excluded.hu5,
+                hu6 = excluded.hu6,
+                hu7 = excluded.hu7,
+                raw_hu_json = excluded.raw_hu_json,
+                vector_blob = excluded.vector_blob,
+                contour_area = excluded.contour_area,
+                aspect_ratio = excluded.aspect_ratio,
+                extracted_at = datetime('now', 'localtime')
+            """,
+            (
+                image_id,
+                float(m[0]),
+                float(m[1]),
+                float(m[2]),
+                float(m[3]),
+                float(m[4]),
+                float(m[5]),
+                float(m[6]),
+                json.dumps([float(x) for x in hu.raw_moments]),
+                _array_to_blob(m),
+                float(hu.contour_area),
+                float(hu.aspect_ratio),
+            ),
+        )
+
+        morph = features.morphology
+        cur.execute(
+            """
+            INSERT INTO feature_morphology (
+                image_id, beak_length, head_length, beak_head_ratio,
+                tail_body_ratio, body_aspect_ratio, estimation_method
+            ) VALUES (?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(image_id) DO UPDATE SET
+                beak_length = excluded.beak_length,
+                head_length = excluded.head_length,
+                beak_head_ratio = excluded.beak_head_ratio,
+                tail_body_ratio = excluded.tail_body_ratio,
+                body_aspect_ratio = excluded.body_aspect_ratio,
+                estimation_method = excluded.estimation_method,
+                extracted_at = datetime('now', 'localtime')
+            """,
+            (
+                image_id,
+                float(morph.beak_length),
+                float(morph.head_length),
+                float(morph.beak_head_ratio),
+                None if morph.tail_body_ratio is None else float(morph.tail_body_ratio),
+                None if morph.body_aspect_ratio is None else float(morph.body_aspect_ratio),
+                morph.estimation_method,
+            ),
+        )
+
+    def _insert_one_record(
+        self, cur: sqlite3.Cursor, record: BirdImageRecord, overwrite: bool = False
+    ) -> int:
+        species_id = self.get_or_create_species(
+            species_name=record.species_name,
+            species_code=record.species_code,
+            cub_class_id=record.cub_class_id,
+            commit=False,
+        )
+
+        normalized_path = str(Path(record.image_path)).replace("\\", "/")
+        existing = cur.execute(
+            "SELECT image_id FROM images WHERE image_path = ?",
+            (normalized_path,),
+        ).fetchone()
+
+        if existing is not None:
+            if not overwrite:
+                raise sqlite3.IntegrityError(
+                    f"Ảnh với đường dẫn '{normalized_path}' đã tồn tại (image_id={existing['image_id']})."
+                )
+            image_id = int(existing["image_id"])
+            cur.execute(
+                """
+                UPDATE images SET
+                    cub_image_id = ?,
+                    species_id = ?,
+                    file_name = ?,
+                    original_rel_path = ?,
+                    width = ?,
+                    height = ?,
+                    file_format = ?,
+                    file_size_bytes = ?,
+                    orientation = ?
+                WHERE image_id = ?
+                """,
+                (
+                    record.cub_image_id,
+                    species_id,
+                    record.file_name,
+                    record.original_rel_path,
+                    record.width,
+                    record.height,
+                    record.file_format,
+                    record.file_size_bytes,
+                    record.orientation,
+                    image_id,
+                ),
+            )
+        else:
+            cur.execute(
+                """
+                INSERT INTO images (
+                    cub_image_id, species_id, file_name, image_path,
+                    original_rel_path, width, height, file_format,
+                    file_size_bytes, orientation
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    record.cub_image_id,
+                    species_id,
+                    record.file_name,
+                    normalized_path,
+                    record.original_rel_path,
+                    record.width,
+                    record.height,
+                    record.file_format,
+                    record.file_size_bytes,
+                    record.orientation,
+                ),
+            )
+            image_id = int(cur.lastrowid)
+
+        self._upsert_four_features(cur, image_id, record.features)
+        return image_id
+
+    def add_bird_image(self, record: BirdImageRecord, overwrite: bool = False) -> int:
+        """Thêm 1 ảnh chim cùng toàn bộ 4 đặc trưng trong 1 transaction nguyên tử."""
+        cur = self._conn.cursor()
+        try:
+            image_id = self._insert_one_record(cur, record, overwrite=overwrite)
+            self._conn.commit()
+            return image_id
+        except Exception:
+            self._conn.rollback()
+            raise
+
+    def add_bird_images_batch(
+        self, records: Iterable[BirdImageRecord], overwrite: bool = False
+    ) -> List[int]:
+        """Thêm hàng loạt ảnh chim và 4 đặc trưng trong cùng một transaction tối ưu tốc độ."""
+        cur = self._conn.cursor()
+        inserted_ids: List[int] = []
+        try:
+            for rec in records:
+                image_id = self._insert_one_record(cur, rec, overwrite=overwrite)
+                inserted_ids.append(image_id)
+            self._conn.commit()
+            return inserted_ids
+        except Exception:
+            self._conn.rollback()
+            raise
+
+    @staticmethod
+    def resolve_image_path(stored_image_path: str, dataset_root: str | Path) -> Path:
+        """Ghép đường dẫn tương đối lưu trong CSDL (vd: Processed_Birds/bird_1.jpg)
+        với thư mục gốc dữ liệu trên máy người dùng để thu được đường dẫn đầy đủ."""
+        p = Path(stored_image_path)
+        if p.is_absolute():
+            return p
+        return Path(dataset_root) / p
+
+    def add_bird_image_from_path(
+        self,
+        image_path: str | Path,
+        species_name: str,
+        extractor: Any = None,
+        species_code: Optional[str] = None,
+        cub_class_id: Optional[int] = None,
+        cub_image_id: Optional[int] = None,
+        original_rel_path: Optional[str] = None,
+        cub_parts: Optional[Dict[int, Any]] = None,
+        cub_bbox: Optional[Any] = None,
+        stored_image_path: Optional[str] = None,
+        base_dir: Optional[str | Path] = None,
+        overwrite: bool = False,
+    ) -> int:
+        """Hàm tiện ích: tự động trích xuất 4 đặc trưng từ file ảnh rồi lưu vào CSDL.
+
+        Mặc định lưu `image_path` dưới dạng đường dẫn tương đối (vd: `Processed_Birds/bird_1.jpg`)
+        để file CSDL dễ dàng chia sẻ giữa nhiều máy tính khác nhau.
+        """
+        from .feature_extractor import BirdFeatureExtractor
+
+        path = Path(image_path).resolve()
+        if extractor is None:
+            extractor = BirdFeatureExtractor()
+
+        features, (width, height) = extractor.extract_all(
+            path, cub_parts=cub_parts, cub_bbox=cub_bbox
+        )
+        file_size = path.stat().st_size if path.exists() else None
+        file_format = path.suffix.lstrip(".").lower() or "jpg"
+
+        if stored_image_path is not None:
+            rel_path_str = stored_image_path.replace("\\", "/")
+        elif base_dir is not None:
+            rel_path_str = path.relative_to(Path(base_dir).resolve()).as_posix()
+        else:
+            rel_path_str = f"{path.parent.name}/{path.name}" if path.parent.name else path.name
+
+        record = BirdImageRecord(
+            file_name=path.name,
+            image_path=rel_path_str,
+            species_name=species_name,
+            species_code=species_code,
+            cub_class_id=cub_class_id,
+            cub_image_id=cub_image_id,
+            original_rel_path=original_rel_path,
+            width=width,
+            height=height,
+            file_format=file_format,
+            file_size_bytes=file_size,
+            orientation="right",
+            features=features,
+        )
+        return self.add_bird_image(record, overwrite=overwrite)
+
+    def update_image_features(self, image_id: int, features: BirdFeatures) -> bool:
+        """Cập nhật lại dữ liệu 4 đặc trưng cho một image_id đã có."""
+        cur = self._conn.cursor()
+        exists = cur.execute(
+            "SELECT 1 FROM images WHERE image_id = ?", (image_id,)
+        ).fetchone()
+        if exists is None:
+            return False
+        try:
+            self._upsert_four_features(cur, image_id, features)
+            self._conn.commit()
+            return True
+        except Exception:
+            self._conn.rollback()
+            raise
+
+    def delete_image(self, image_id: int) -> bool:
+        """Xóa ảnh khỏi bảng images (ON DELETE CASCADE sẽ tự động xóa cả 4 bảng đặc trưng)."""
+        cur = self._conn.cursor()
+        cur.execute("DELETE FROM images WHERE image_id = ?", (image_id,))
+        deleted = cur.rowcount > 0
+        self._conn.commit()
+        return deleted
+
+    # ------------------------------------------------------------------
+    # 3. Chức năng TRUY XUẤT dữ liệu ảnh và 4 đặc trưng
+    # ------------------------------------------------------------------
+    _FULL_SELECT_SQL = """
+        SELECT
+            i.image_id, i.cub_image_id, i.species_id, i.file_name, i.image_path,
+            i.original_rel_path, i.width, i.height, i.file_format,
+            i.file_size_bytes, i.orientation, i.created_at,
+            s.cub_class_id, s.species_code, s.species_name,
+            hsv.h_bins, hsv.s_bins, hsv.v_bins, hsv.vector_dim AS hsv_dim,
+            hsv.histogram_blob AS hsv_blob, hsv.dominant_hue,
+            hsv.mean_h, hsv.mean_s, hsv.mean_v, hsv.is_normalized,
+            lbp.neighbors_p, lbp.radius_r, lbp.method AS lbp_method,
+            lbp.vector_dim AS lbp_dim, lbp.histogram_blob AS lbp_blob,
+            lbp.texture_entropy, lbp.texture_energy,
+            hu.hu1, hu.hu2, hu.hu3, hu.hu4, hu.hu5, hu.hu6, hu.hu7,
+            hu.raw_hu_json, hu.vector_blob AS hu_blob,
+            hu.contour_area, hu.aspect_ratio,
+            m.beak_length, m.head_length, m.beak_head_ratio,
+            m.tail_body_ratio, m.body_aspect_ratio, m.estimation_method
+        FROM images i
+        JOIN species s             ON i.species_id = s.species_id
+        JOIN feature_hsv hsv       ON i.image_id = hsv.image_id
+        JOIN feature_lbp lbp       ON i.image_id = lbp.image_id
+        JOIN feature_hu_moments hu ON i.image_id = hu.image_id
+        JOIN feature_morphology m  ON i.image_id = m.image_id
+    """
+
+    @staticmethod
+    def _row_to_record(row: sqlite3.Row) -> BirdImageRecord:
+        hsv_feat = HSVFeature(
+            histogram=_blob_to_array(row["hsv_blob"], int(row["hsv_dim"])),
+            h_bins=int(row["h_bins"]),
+            s_bins=int(row["s_bins"]),
+            v_bins=int(row["v_bins"]),
+            dominant_hue=float(row["dominant_hue"]),
+            mean_h=float(row["mean_h"]),
+            mean_s=float(row["mean_s"]),
+            mean_v=float(row["mean_v"]),
+            is_normalized=bool(row["is_normalized"]),
+        )
+        lbp_feat = LBPFeature(
+            histogram=_blob_to_array(row["lbp_blob"], int(row["lbp_dim"])),
+            neighbors_p=int(row["neighbors_p"]),
+            radius_r=float(row["radius_r"]),
+            method=str(row["lbp_method"]),
+            texture_entropy=float(row["texture_entropy"]),
+            texture_energy=float(row["texture_energy"]),
+        )
+        hu_feat = HuMomentsFeature(
+            log_moments=_blob_to_array(row["hu_blob"], 7),
+            raw_moments=np.array(json.loads(row["raw_hu_json"]), dtype=np.float64),
+            contour_area=float(row["contour_area"]),
+            aspect_ratio=float(row["aspect_ratio"]),
+        )
+        morph_feat = MorphologyFeature(
+            beak_length=float(row["beak_length"]),
+            head_length=float(row["head_length"]),
+            beak_head_ratio=float(row["beak_head_ratio"]),
+            tail_body_ratio=row["tail_body_ratio"],
+            body_aspect_ratio=row["body_aspect_ratio"],
+            estimation_method=str(row["estimation_method"]),
+        )
+        return BirdImageRecord(
+            image_id=int(row["image_id"]),
+            cub_image_id=row["cub_image_id"],
+            species_id=int(row["species_id"]),
+            cub_class_id=row["cub_class_id"],
+            species_code=row["species_code"],
+            species_name=str(row["species_name"]),
+            file_name=str(row["file_name"]),
+            image_path=str(row["image_path"]),
+            original_rel_path=row["original_rel_path"],
+            width=int(row["width"]),
+            height=int(row["height"]),
+            file_format=str(row["file_format"]),
+            file_size_bytes=row["file_size_bytes"],
+            orientation=str(row["orientation"]),
+            created_at=row["created_at"],
+            features=BirdFeatures(
+                hsv=hsv_feat,
+                lbp=lbp_feat,
+                hu_moments=hu_feat,
+                morphology=morph_feat,
+            ),
+        )
+
+    def get_image_by_id(self, image_id: int) -> Optional[BirdImageRecord]:
+        """Truy xuất thông tin 1 ảnh cùng đầy đủ 4 đặc trưng theo image_id."""
+        row = self._conn.execute(
+            f"{self._FULL_SELECT_SQL} WHERE i.image_id = ?",
+            (image_id,),
+        ).fetchone()
+        return self._row_to_record(row) if row is not None else None
+
+    def get_image_by_filename(self, file_name: str) -> Optional[BirdImageRecord]:
+        """Truy xuất thông tin ảnh và 4 đặc trưng theo tên file (vd: 'bird_1.jpg')."""
+        row = self._conn.execute(
+            f"{self._FULL_SELECT_SQL} WHERE i.file_name = ?",
+            (file_name,),
+        ).fetchone()
+        return self._row_to_record(row) if row is not None else None
+
+    def get_image_by_path(self, image_path: str | Path) -> Optional[BirdImageRecord]:
+        """Truy xuất thông tin ảnh và 4 đặc trưng theo đường dẫn ảnh."""
+        normalized_path = str(Path(image_path)).replace("\\", "/")
+        row = self._conn.execute(
+            f"{self._FULL_SELECT_SQL} WHERE i.image_path = ?",
+            (normalized_path,),
+        ).fetchone()
+        return self._row_to_record(row) if row is not None else None
+
+    def get_images_by_species(
+        self, species_query: str, exact: bool = False
+    ) -> List[BirdImageRecord]:
+        """Truy xuất toàn bộ ảnh và 4 đặc trưng thuộc một loài chim."""
+        if exact:
+            rows = self._conn.execute(
+                f"""
+                {self._FULL_SELECT_SQL}
+                WHERE lower(s.species_name) = lower(?)
+                   OR lower(s.species_code) = lower(?)
+                ORDER BY i.image_id ASC
+                """,
+                (species_query.strip(), species_query.strip()),
+            ).fetchall()
+        else:
+            pattern = f"%{species_query.strip()}%"
+            rows = self._conn.execute(
+                f"""
+                {self._FULL_SELECT_SQL}
+                WHERE lower(s.species_name) LIKE lower(?)
+                   OR lower(s.species_code) LIKE lower(?)
+                ORDER BY i.image_id ASC
+                """,
+                (pattern, pattern),
+            ).fetchall()
+        return [self._row_to_record(r) for r in rows]
+
+    def get_all_images_with_features(
+        self, limit: Optional[int] = None, offset: int = 0
+    ) -> List[BirdImageRecord]:
+        """Truy xuất danh sách tất cả ảnh cùng 4 đặc trưng (có hỗ trợ phân trang)."""
+        if limit is not None:
+            rows = self._conn.execute(
+                f"{self._FULL_SELECT_SQL} ORDER BY i.image_id ASC LIMIT ? OFFSET ?",
+                (limit, offset),
+            ).fetchall()
+        else:
+            rows = self._conn.execute(
+                f"{self._FULL_SELECT_SQL} ORDER BY i.image_id ASC"
+            ).fetchall()
+        return [self._row_to_record(r) for r in rows]
+
+    def filter_by_beak_head_ratio(
+        self, min_ratio: float, max_ratio: float
+    ) -> List[BirdImageRecord]:
+        """Truy xuất các ảnh chim có tỷ lệ Beak/Head Ratio nằm trong khoảng [min_ratio, max_ratio]."""
+        rows = self._conn.execute(
+            f"""
+            {self._FULL_SELECT_SQL}
+            WHERE m.beak_head_ratio BETWEEN ? AND ?
+            ORDER BY m.beak_head_ratio ASC
+            """,
+            (min_ratio, max_ratio),
+        ).fetchall()
+        return [self._row_to_record(r) for r in rows]
+
+    def filter_by_dominant_hue(
+        self, min_hue: float, max_hue: float
+    ) -> List[BirdImageRecord]:
+        """Truy xuất các ảnh chim có sắc độ chủ đạo (dominant_hue) nằm trong khoảng cho trước."""
+        rows = self._conn.execute(
+            f"""
+            {self._FULL_SELECT_SQL}
+            WHERE hsv.dominant_hue BETWEEN ? AND ?
+            ORDER BY hsv.dominant_hue ASC
+            """,
+            (min_hue, max_hue),
+        ).fetchall()
+        return [self._row_to_record(r) for r in rows]
+
+    def get_all_species(self) -> List[Dict[str, Any]]:
+        """Lấy danh sách tất cả các loài chim kèm số lượng ảnh tương ứng."""
+        rows = self._conn.execute(
+            """
+            SELECT
+                s.species_id,
+                s.cub_class_id,
+                s.species_code,
+                s.species_name,
+                COUNT(i.image_id) AS image_count,
+                ROUND(AVG(m.beak_head_ratio), 4) AS avg_beak_head_ratio
+            FROM species s
+            LEFT JOIN images i ON s.species_id = i.species_id
+            LEFT JOIN feature_morphology m ON i.image_id = m.image_id
+            GROUP BY s.species_id
+            ORDER BY s.cub_class_id ASC, s.species_name ASC
+            """
+        ).fetchall()
+        return [dict(r) for r in rows]
+
+    def get_feature_matrices(self) -> Dict[str, Any]:
+        """Truy xuất toàn bộ 4 đặc trưng dưới dạng ma trận NumPy sẵn sàng cho tìm kiếm CBIR."""
+        rows = self._conn.execute(
+            """
+            SELECT
+                i.image_id, i.file_name, i.image_path, s.species_name,
+                hsv.vector_dim AS hsv_dim, hsv.histogram_blob AS hsv_blob,
+                lbp.vector_dim AS lbp_dim, lbp.histogram_blob AS lbp_blob,
+                hu.vector_blob AS hu_blob,
+                m.beak_head_ratio, m.tail_body_ratio, m.body_aspect_ratio
+            FROM images i
+            JOIN species s             ON i.species_id = s.species_id
+            JOIN feature_hsv hsv       ON i.image_id = hsv.image_id
+            JOIN feature_lbp lbp       ON i.image_id = lbp.image_id
+            JOIN feature_hu_moments hu ON i.image_id = hu.image_id
+            JOIN feature_morphology m  ON i.image_id = m.image_id
+            ORDER BY i.image_id ASC
+            """
+        ).fetchall()
+
+        if not rows:
+            return {
+                "image_ids": np.array([], dtype=np.int64),
+                "file_names": [],
+                "image_paths": [],
+                "species_names": [],
+                "hsv": np.empty((0, 0), dtype=np.float32),
+                "lbp": np.empty((0, 0), dtype=np.float32),
+                "hu_moments": np.empty((0, 7), dtype=np.float32),
+                "beak_head_ratio": np.array([], dtype=np.float32),
+            }
+
+        image_ids = np.array([int(r["image_id"]) for r in rows], dtype=np.int64)
+        file_names = [str(r["file_name"]) for r in rows]
+        image_paths = [str(r["image_path"]) for r in rows]
+        species_names = [str(r["species_name"]) for r in rows]
+
+        hsv_mat = np.vstack([_blob_to_array(r["hsv_blob"], int(r["hsv_dim"])) for r in rows])
+        lbp_mat = np.vstack([_blob_to_array(r["lbp_blob"], int(r["lbp_dim"])) for r in rows])
+        hu_mat = np.vstack([_blob_to_array(r["hu_blob"], 7) for r in rows])
+        bhr_arr = np.array([float(r["beak_head_ratio"]) for r in rows], dtype=np.float32)
+
+        return {
+            "image_ids": image_ids,
+            "file_names": file_names,
+            "image_paths": image_paths,
+            "species_names": species_names,
+            "hsv": hsv_mat,
+            "lbp": lbp_mat,
+            "hu_moments": hu_mat,
+            "beak_head_ratio": bhr_arr,
+        }
+
+    def get_database_stats(self) -> Dict[str, Any]:
+        """Thống kê tổng quan và kiểm tra tính toàn vẹn dữ liệu trên tất cả 6 bảng."""
+        cur = self._conn.cursor()
+        counts = {}
+        for table in (
+            "species",
+            "images",
+            "feature_hsv",
+            "feature_lbp",
+            "feature_hu_moments",
+            "feature_morphology",
+        ):
+            counts[table] = int(cur.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0])
+
+        morph_stats = cur.execute(
+            """
+            SELECT
+                MIN(beak_head_ratio) AS min_bhr,
+                AVG(beak_head_ratio) AS avg_bhr,
+                MAX(beak_head_ratio) AS max_bhr,
+                SUM(CASE WHEN estimation_method = 'cub_keypoints' THEN 1 ELSE 0 END) AS cub_method_count,
+                SUM(CASE WHEN estimation_method = 'contour_heuristic' THEN 1 ELSE 0 END) AS contour_method_count
+            FROM feature_morphology
+            """
+        ).fetchone()
+
+        is_complete = (
+            counts["images"]
+            == counts["feature_hsv"]
+            == counts["feature_lbp"]
+            == counts["feature_hu_moments"]
+            == counts["feature_morphology"]
+        )
+
+        db_size_kb = round(self.db_path.stat().st_size / 1024.0, 2) if self.db_path.exists() else 0.0
+
+        return {
+            "db_path": str(self.db_path),
+            "db_size_kb": db_size_kb,
+            "table_counts": counts,
+            "is_integrity_complete": is_complete,
+            "beak_head_ratio_stats": {
+                "min": None if morph_stats["min_bhr"] is None else round(float(morph_stats["min_bhr"]), 4),
+                "avg": None if morph_stats["avg_bhr"] is None else round(float(morph_stats["avg_bhr"]), 4),
+                "max": None if morph_stats["max_bhr"] is None else round(float(morph_stats["max_bhr"]), 4),
+                "cub_keypoints_count": int(morph_stats["cub_method_count"] or 0),
+                "contour_heuristic_count": int(morph_stats["contour_method_count"] or 0),
+            },
+        }

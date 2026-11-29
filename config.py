@@ -1,0 +1,24 @@
+"""Cấu hình trung tâm cho hệ CSDL lưu trữ ảnh chim và 4 đặc trưng đa phương tiện."""
+
+from pathlib import Path
+
+# Thư mục gốc của dự án
+PROJECT_ROOT = Path(__file__).resolve().parent
+
+# Đường dẫn thư mục dữ liệu ảnh chim đã tiền xử lý và metadata CUB-200-2011
+DEFAULT_DATASET_ROOT = Path(r"C:\BaiTap_CSDLDPT")
+DEFAULT_PROCESSED_DIR = DEFAULT_DATASET_ROOT / "Processed_Birds"
+DEFAULT_CUB_DIR = DEFAULT_DATASET_ROOT / "CUB_200_2011"
+
+# Đường dẫn file SQL schema và file CSDL SQLite đầu ra
+SCHEMA_PATH = PROJECT_ROOT / "sql" / "schema.sql"
+DATA_DIR = PROJECT_ROOT / "data"
+DEFAULT_DB_PATH = DATA_DIR / "bird_database.db"
+
+# Tham số trích xuất 4 đặc trưng
+HSV_BINS = (8, 4, 4)          # 8 x 4 x 4 = 128 bins
+LBP_NEIGHBORS_P = 8           # P = 8 pixel lân cận
+LBP_RADIUS_R = 1.0            # R = 1 bán kính vùng lân cận
+LBP_METHOD = "uniform"        # 59 bins (58 mẫu uniform + 1 mẫu non-uniform)
+LBP_VECTOR_DIM = 59
+HU_VECTOR_DIM = 7             # 7 bất biến Hu Moments (phi_1 .. phi_7)

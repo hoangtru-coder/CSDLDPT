@@ -1,0 +1,110 @@
+"""Script minh họa và kiểm tra chức năng truy xuất ảnh cùng 4 đặc trưng từ CSDL."""
+
+from __future__ import annotations
+
+import argparse
+import sys
+import time
+from pathlib import Path
+import numpy as np
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+from config import DEFAULT_DB_PATH
+from src.db_manager import BirdDatabaseManager
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Demo truy xuất dữ liệu từ CSDL ảnh chim.")
+    parser.add_argument("--db", type=Path, default=DEFAULT_DB_PATH)
+    args = parser.parse_args()
+
+    with BirdDatabaseManager(args.db) as db:
+        print("=" * 72)
+        print("1. THỐNG KÊ TỔNG QUAN & KIỂM TRA TOÀN VẸN CSDL")
+        print("=" * 72)
+        stats = db.get_database_stats()
+        print(f"Đường dẫn CSDL : {stats['db_path']} ({stats['db_size_kb']} KB)")
+        print(f"Toàn vẹn dữ liệu: {stats['is_integrity_complete']}")
+        for tbl, cnt in stats["table_counts"].items():
+            print(f"  - {tbl:<20}: {cnt} bản ghi")
+
+        print("\n" + "=" * 72)
+        print("2. TRUY XUẤT CHI TIẾT 1 ẢNH THEO TÊN FILE ('bird_1.jpg')")
+        print("=" * 72)
+        rec = db.get_image_by_filename("bird_1.jpg")
+        if rec is None:
+            print("Không tìm thấy bird_1.jpg!")
+            return
+        print(f"Image ID     : {rec.image_id} (CUB ID: {rec.cub_image_id})")
+        print(f"Tên loài     : {rec.species_name} ({rec.species_code})")
+        print(f"Đường dẫn    : {rec.image_path}")
+        print(f"Kích thước   : {rec.width}x{rec.height} ({rec.file_format}), hướng={rec.orientation}")
+        print(
+            f"[HSV]        : dim={rec.features.hsv.vector_dim}, sum={rec.features.hsv.histogram.sum():.6f}, "
+            f"dominant_hue={rec.features.hsv.dominant_hue}, "
+            f"mean_HSV=({rec.features.hsv.mean_h}, {rec.features.hsv.mean_s}, {rec.features.hsv.mean_v})"
+        )
+        print(
+            f"[LBP]        : dim={rec.features.lbp.vector_dim} (P={rec.features.lbp.neighbors_p}, "
+            f"R={rec.features.lbp.radius_r}, {rec.features.lbp.method}), "
+            f"sum={rec.features.lbp.histogram.sum():.6f}, "
+            f"entropy={rec.features.lbp.texture_entropy}, energy={rec.features.lbp.texture_energy}"
+        )
+        hu_str = ", ".join(f"{v:.3f}" for v in rec.features.hu_moments.log_moments)
+        print(
+            f"[Hu Moments] : log_hu=[{hu_str}], "
+            f"area={rec.features.hu_moments.contour_area}, aspect_ratio={rec.features.hu_moments.aspect_ratio}"
+        )
+        m = rec.features.morphology
+        print(
+            f"[Morphology] : L_beak={m.beak_length}, L_head={m.head_length}, "
+            f"Beak/Head Ratio={m.beak_head_ratio} (method={m.estimation_method})"
+        )
+
+        print("\n" + "=" * 72)
+        print("3. TRUY XUẤT DANH SÁCH ẢNH THEO TÊN LOÀI (chứa 'Albatross')")
+        print("=" * 72)
+        albatross_imgs = db.get_images_by_species("Albatross")
+        print(f"Tìm thấy {len(albatross_imgs)} ảnh thuộc nhóm loài 'Albatross'. 5 ảnh đầu tiên:")
+        for item in albatross_imgs[:5]:
+            print(
+                f"  - ID={item.image_id:4d} | {item.file_name:<12} | {item.species_name:<25} | "
+                f"Beak/Head={item.features.morphology.beak_head_ratio:.4f}"
+            )
+
+        print("\n" + "=" * 72)
+        print("4. TRUY XUẤT LỌC THEO KHOẢNG TỶ LỆ MỎ/ĐẦU (Beak/Head Ratio trong [0.7, 1.0])")
+        print("=" * 72)
+        filtered = db.filter_by_beak_head_ratio(0.7, 1.0)
+        print(f"Tìm thấy {len(filtered)} ảnh. 5 ảnh mẫu:")
+        for item in filtered[:5]:
+            print(
+                f"  - ID={item.image_id:4d} | {item.file_name:<12} | {item.species_name:<25} | "
+                f"Beak/Head={item.features.morphology.beak_head_ratio:.4f}"
+            )
+
+        print("\n" + "=" * 72)
+        print("5. TRUY XUẤT TOÀN BỘ MA TRẬN ĐẶC TRƯNG NUMPY (PHỤC VỤ TÌM KIẾM CBIR)")
+        print("=" * 72)
+        t0 = time.perf_counter()
+        mats = db.get_feature_matrices()
+        elapsed_ms = (time.perf_counter() - t0) * 1000.0
+        print(f"Thời gian tải toàn bộ 4 ma trận đặc trưng của {len(mats['image_ids'])} ảnh: {elapsed_ms:.2f} ms")
+        print(f"  - HSV matrix shape        : {mats['hsv'].shape} (dtype={mats['hsv'].dtype})")
+        print(f"  - LBP matrix shape        : {mats['lbp'].shape} (dtype={mats['lbp'].dtype})")
+        print(f"  - Hu Moments matrix shape : {mats['hu_moments'].shape} (dtype={mats['hu_moments'].dtype})")
+        print(f"  - Beak/Head Ratio shape   : {mats['beak_head_ratio'].shape} (dtype={mats['beak_head_ratio'].dtype})")
+        print(
+            f"  - Kiểm tra không có NaN/Inf: "
+            f"HSV={np.all(np.isfinite(mats['hsv']))}, "
+            f"LBP={np.all(np.isfinite(mats['lbp']))}, "
+            f"Hu={np.all(np.isfinite(mats['hu_moments']))}, "
+            f"BHR={np.all(np.isfinite(mats['beak_head_ratio']))}"
+        )
+
+
+if __name__ == "__main__":
+    main()
