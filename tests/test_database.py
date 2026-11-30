@@ -275,7 +275,11 @@ class TestBirdDatabase(unittest.TestCase):
         self.assertLessEqual(g_tex.correlation, 1.0)
 
     def test_07_extract_real_image_and_store(self) -> None:
-        if not DEFAULT_PROCESSED_DIR.exists():
+        try:
+            exists = DEFAULT_PROCESSED_DIR.exists()
+        except PermissionError:
+            self.skipTest(f"Không có quyền đọc thư mục ảnh tại {DEFAULT_PROCESSED_DIR}")
+        if not exists:
             self.skipTest(f"Không tìm thấy thư mục ảnh thật tại {DEFAULT_PROCESSED_DIR}")
         jpgs = sorted(DEFAULT_PROCESSED_DIR.glob("*.jpg"))
         if not jpgs:
@@ -306,7 +310,7 @@ class TestBirdDatabase(unittest.TestCase):
 
 
 class TestPopulatedBirdsDatabase(unittest.TestCase):
-    """Kiểm tra trực tiếp file CSDL hoàn chỉnh chứa bộ ảnh Filtered_Perched_Birds đã làm sạch (1010 ảnh)."""
+    """Kiểm tra trực tiếp file CSDL hoàn chỉnh chứa bộ ảnh Filtered_Perched_Birds_Final_1000 (1000 ảnh, 178 loài)."""
 
     def test_populated_birds_integrity(self) -> None:
         if not DEFAULT_DB_PATH.exists():
@@ -315,19 +319,18 @@ class TestPopulatedBirdsDatabase(unittest.TestCase):
         with BirdDatabaseManager(DEFAULT_DB_PATH) as db:
             stats = db.get_database_stats()
             self.assertTrue(stats["is_integrity_complete"])
-            n_images = stats["table_counts"]["images"]
-            self.assertGreaterEqual(n_images, 1000)
-            self.assertEqual(stats["table_counts"]["feature_hsv"], n_images)
-            self.assertEqual(stats["table_counts"]["feature_lbp"], n_images)
-            self.assertEqual(stats["table_counts"]["feature_hu_moments"], n_images)
-            self.assertEqual(stats["table_counts"]["feature_glcm"], n_images)
-            self.assertGreaterEqual(stats["table_counts"]["species"], 100)
+            self.assertEqual(stats["table_counts"]["images"], 1000)
+            self.assertEqual(stats["table_counts"]["feature_hsv"], 1000)
+            self.assertEqual(stats["table_counts"]["feature_lbp"], 1000)
+            self.assertEqual(stats["table_counts"]["feature_hu_moments"], 1000)
+            self.assertEqual(stats["table_counts"]["feature_glcm"], 1000)
+            self.assertEqual(stats["table_counts"]["species"], 178)
 
             mats = db.get_feature_matrices()
-            self.assertEqual(mats["hsv"].shape, (n_images, 128))
-            self.assertEqual(mats["lbp"].shape, (n_images, 59))
-            self.assertEqual(mats["hu_moments"].shape, (n_images, 7))
-            self.assertEqual(mats["glcm"].shape, (n_images, 6))
+            self.assertEqual(mats["hsv"].shape, (1000, 128))
+            self.assertEqual(mats["lbp"].shape, (1000, 59))
+            self.assertEqual(mats["hu_moments"].shape, (1000, 7))
+            self.assertEqual(mats["glcm"].shape, (1000, 6))
 
             # Đảm bảo tất cả đường dẫn ảnh đều lưu dạng tương đối portable (Filtered_Perched_Birds/...)
             for p in mats["image_paths"]:

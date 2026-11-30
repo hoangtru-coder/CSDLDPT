@@ -5,11 +5,11 @@ from pathlib import Path
 # Thư mục gốc của dự án
 PROJECT_ROOT = Path(__file__).resolve().parent
 
-# Đường dẫn bộ dữ liệu ảnh chim đậu đã lọc và làm sạch (1010 ảnh 320x240, 127 loài) và metadata
-DEFAULT_DATASET_ROOT = Path(r"C:\BaiTap_CSDLDPT")
+# Đường dẫn bộ dữ liệu ảnh chim đậu Filtered_Perched_Birds_Final_1000 (1000 ảnh 320x240, 178 loài)
+DEFAULT_DATASET_ROOT = Path(r"C:\Users\hoang\Downloads\Filtered_Perched_Birds_Final_1000")
 DEFAULT_PROCESSED_DIR = DEFAULT_DATASET_ROOT / "Filtered_Perched_Birds"
 DEFAULT_METADATA_CSV = DEFAULT_DATASET_ROOT / "Filtered_Perched_Birds_metadata.csv"
-DEFAULT_CUB_DIR = DEFAULT_DATASET_ROOT / "CUB_200_2011"
+DEFAULT_CUB_DIR = Path(r"C:\BaiTap_CSDLDPT\CUB_200_2011")
 
 # Kích thước ảnh chuẩn mặc định của bộ dữ liệu Filtered_Perched_Birds
 DEFAULT_IMAGE_WIDTH = 320
