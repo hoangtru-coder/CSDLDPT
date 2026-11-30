@@ -306,7 +306,7 @@ class TestBirdDatabase(unittest.TestCase):
 
 
 class TestPopulatedBirdsDatabase(unittest.TestCase):
-    """Kiểm tra trực tiếp file CSDL hoàn chỉnh chứa bộ ảnh Filtered_Perched_Birds (1039 ảnh)."""
+    """Kiểm tra trực tiếp file CSDL hoàn chỉnh chứa bộ ảnh Filtered_Perched_Birds đã làm sạch (1010 ảnh)."""
 
     def test_populated_birds_integrity(self) -> None:
         if not DEFAULT_DB_PATH.exists():

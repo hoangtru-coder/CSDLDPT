@@ -1,8 +1,8 @@
 """Đọc và ánh xạ metadata từ bộ ảnh chim đậu Filtered_Perched_Birds (và hỗ trợ CUB-200-2011).
 
 Nguồn ưu tiên:
-- File CSV `Filtered_Perched_Birds_metadata.csv` do `loc_chim_dau.py` sinh ra, khớp 1-1
-  với toàn bộ ảnh trong thư mục `Filtered_Perched_Birds/` (1039 ảnh 320x240, 127 loài).
+- File CSV `Filtered_Perched_Birds_metadata.csv` do `loc_chim_dau.py` sinh ra (đã làm sạch), khớp 1-1
+  với toàn bộ ảnh trong thư mục `Filtered_Perched_Birds/` (1010 ảnh 320x240, 127 loài).
 - Nếu không có file CSV, tự động đọc danh sách ảnh `*.jpg` trong thư mục và tách tên loài
   từ tên tệp dạng `bird_0001_Red_winged_Blackbird.jpg`.
 """

@@ -5,7 +5,7 @@ from pathlib import Path
 # Thư mục gốc của dự án
 PROJECT_ROOT = Path(__file__).resolve().parent
 
-# Đường dẫn bộ dữ liệu ảnh chim đậu đã lọc (1039 ảnh 320x240, 127 loài) và metadata
+# Đường dẫn bộ dữ liệu ảnh chim đậu đã lọc và làm sạch (1010 ảnh 320x240, 127 loài) và metadata
 DEFAULT_DATASET_ROOT = Path(r"C:\BaiTap_CSDLDPT")
 DEFAULT_PROCESSED_DIR = DEFAULT_DATASET_ROOT / "Filtered_Perched_Birds"
 DEFAULT_METADATA_CSV = DEFAULT_DATASET_ROOT / "Filtered_Perched_Birds_metadata.csv"
