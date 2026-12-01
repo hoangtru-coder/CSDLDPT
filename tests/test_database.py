@@ -169,6 +169,9 @@ class TestBirdDatabase(unittest.TestCase):
         self.assertEqual(fetched.file_name, rec.file_name)
         self.assertEqual(fetched.species_name, rec.species_name)
         self.assertEqual(fetched.image_path, "C:/dataset/bird_test_1.jpg")
+        self.assertEqual(fetched.source_dataset, "CUB-200-2011")
+        self.assertIn("caltech.edu", fetched.source_url)
+        self.assertIn("Noncommercial", fetched.license_status)
         self.assertTrue(np.allclose(fetched.features.hsv.histogram, rec.features.hsv.histogram, atol=1e-6))
         self.assertTrue(np.allclose(fetched.features.lbp.histogram, rec.features.lbp.histogram, atol=1e-6))
         self.assertTrue(np.allclose(fetched.features.hu_moments.log_moments, rec.features.hu_moments.log_moments, atol=1e-6))
@@ -357,6 +360,18 @@ class TestPopulatedBirdsDatabase(unittest.TestCase):
             self.assertTrue(np.all((glcm[:, 3] >= 0.0) & (glcm[:, 3] <= 1.0001)))  # asm
             self.assertTrue(np.all((glcm[:, 4] >= 0.0) & (glcm[:, 4] <= 1.0001)))  # energy
             self.assertTrue(np.all((glcm[:, 5] >= -1.0001) & (glcm[:, 5] <= 1.0001)))  # correlation
+
+            # Kiểm định toàn diện: SHA-256, PRAGMA integrity_check, foreign_key_check, nguồn & bản quyền
+            verify = db.verify_database()
+            self.assertTrue(verify["all_checks_passed"])
+            self.assertEqual(verify["pragma_integrity_check"], ["ok"])
+            self.assertEqual(verify["pragma_foreign_key_check_errors"], 0)
+            self.assertEqual(len(verify["sha256"]), 64)
+            self.assertEqual(verify["provenance_and_rights"]["with_source_dataset"], 1000)
+            self.assertEqual(verify["provenance_and_rights"]["with_source_url"], 1000)
+            self.assertEqual(verify["provenance_and_rights"]["with_license_status"], 1000)
+            self.assertEqual(verify["provenance_and_rights"]["in_duplicate_group"], 48)
+            self.assertEqual(verify["provenance_and_rights"]["independent_no_group"], 952)
 
 
 if __name__ == "__main__":

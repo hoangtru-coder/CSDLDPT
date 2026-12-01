@@ -20,7 +20,8 @@ bird_cbir_db/
 ├── scripts/
 │   ├── init_db.py             # Khởi tạo file CSDL trống từ schema.sql
 │   ├── populate_db.py         # Trích xuất 4 đặc trưng và nạp toàn bộ 1.000 ảnh vào CSDL
-│   └── demo_query.py          # Minh họa truy xuất ảnh, lọc đặc trưng và tải ma trận NumPy
+│   ├── demo_query.py          # Minh họa truy xuất ảnh, lọc đặc trưng và tải ma trận NumPy
+│   └── verify_db.py           # Kiểm định tự động SHA-256, PRAGMA integrity/FK, nguồn/bản quyền & vector
 ├── tests/
 │   └── test_database.py       # Bộ 8 bài kiểm thử tự động (CRUD, GLCM, ràng buộc, toàn vẹn 1.000 ảnh)
 └── data/
@@ -60,6 +61,10 @@ erDiagram
         TEXT file_format
         INTEGER file_size_bytes
         TEXT orientation
+        TEXT source_dataset
+        TEXT source_url
+        TEXT license_status
+        TEXT duplicate_group_id
         TEXT created_at
     }
 
@@ -157,6 +162,11 @@ python scripts/populate_db.py --reset
 ### Demo truy xuất dữ liệu
 ```powershell
 python scripts/demo_query.py
+```
+
+### Kiểm định snapshot CSDL (SHA-256, PRAGMA integrity_check, foreign_key_check, nguồn/bản quyền)
+```powershell
+python scripts/verify_db.py
 ```
 
 ### Chạy bộ kiểm thử tự động (Unit & Integration Tests)

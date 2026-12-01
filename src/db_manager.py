@@ -11,6 +11,7 @@ Cung cấp đầy đủ các chức năng:
 
 from __future__ import annotations
 
+import hashlib
 import json
 import sqlite3
 from pathlib import Path
@@ -313,7 +314,11 @@ class BirdDatabaseManager:
                     height = ?,
                     file_format = ?,
                     file_size_bytes = ?,
-                    orientation = ?
+                    orientation = ?,
+                    source_dataset = ?,
+                    source_url = ?,
+                    license_status = ?,
+                    duplicate_group_id = ?
                 WHERE image_id = ?
                 """,
                 (
@@ -326,6 +331,10 @@ class BirdDatabaseManager:
                     record.file_format,
                     record.file_size_bytes,
                     record.orientation,
+                    record.source_dataset,
+                    record.source_url,
+                    record.license_status,
+                    record.duplicate_group_id,
                     image_id,
                 ),
             )
@@ -335,8 +344,9 @@ class BirdDatabaseManager:
                 INSERT INTO images (
                     cub_image_id, species_id, file_name, image_path,
                     original_rel_path, width, height, file_format,
-                    file_size_bytes, orientation
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    file_size_bytes, orientation,
+                    source_dataset, source_url, license_status, duplicate_group_id
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     record.cub_image_id,
@@ -349,6 +359,10 @@ class BirdDatabaseManager:
                     record.file_format,
                     record.file_size_bytes,
                     record.orientation,
+                    record.source_dataset,
+                    record.source_url,
+                    record.license_status,
+                    record.duplicate_group_id,
                 ),
             )
             image_id = int(cur.lastrowid)
@@ -401,13 +415,17 @@ class BirdDatabaseManager:
         cub_class_id: Optional[int] = None,
         cub_image_id: Optional[int] = None,
         original_rel_path: Optional[str] = None,
+        source_dataset: str = "CUB-200-2011",
+        source_url: str = "https://data.caltech.edu/records/65de6-vp158",
+        license_status: str = "Noncommercial research/education; individual image rights retained",
+        duplicate_group_id: Optional[str] = None,
         stored_image_path: Optional[str] = None,
         base_dir: Optional[str | Path] = None,
         overwrite: bool = False,
     ) -> int:
         """Hàm tiện ích: tự động trích xuất 4 đặc trưng từ file ảnh rồi lưu vào CSDL.
 
-        Mặc định lưu `image_path` dưới dạng đường dẫn tương đối (vd: `Processed_Birds/bird_1.jpg`)
+        Mặc định lưu `image_path` dưới dạng đường dẫn tương đối (vd: `Filtered_Perched_Birds/bird_0001_...jpg`)
         để file CSDL dễ dàng chia sẻ giữa nhiều máy tính khác nhau.
         """
         from .feature_extractor import BirdFeatureExtractor
@@ -440,6 +458,10 @@ class BirdDatabaseManager:
             file_format=file_format,
             file_size_bytes=file_size,
             orientation="right",
+            source_dataset=source_dataset,
+            source_url=source_url,
+            license_status=license_status,
+            duplicate_group_id=duplicate_group_id,
             features=features,
         )
         return self.add_bird_image(record, overwrite=overwrite)
@@ -475,7 +497,9 @@ class BirdDatabaseManager:
         SELECT
             i.image_id, i.cub_image_id, i.species_id, i.file_name, i.image_path,
             i.original_rel_path, i.width, i.height, i.file_format,
-            i.file_size_bytes, i.orientation, i.created_at,
+            i.file_size_bytes, i.orientation,
+            i.source_dataset, i.source_url, i.license_status, i.duplicate_group_id,
+            i.created_at,
             s.cub_class_id, s.species_code, s.species_name,
             hsv.h_bins, hsv.s_bins, hsv.v_bins, hsv.vector_dim AS hsv_dim,
             hsv.histogram_blob AS hsv_blob, hsv.dominant_hue,
@@ -552,6 +576,10 @@ class BirdDatabaseManager:
             file_format=str(row["file_format"]),
             file_size_bytes=row["file_size_bytes"],
             orientation=str(row["orientation"]),
+            source_dataset=str(row["source_dataset"]),
+            source_url=str(row["source_url"]),
+            license_status=str(row["license_status"]),
+            duplicate_group_id=row["duplicate_group_id"],
             created_at=row["created_at"],
             features=BirdFeatures(
                 hsv=hsv_feat,
@@ -801,4 +829,131 @@ class BirdDatabaseManager:
                 "energy_avg": _r(glcm_row["avg_energy"]),
                 "correlation_avg": _r(glcm_row["avg_correlation"]),
             },
+        }
+
+    def verify_database(self) -> Dict[str, Any]:
+        """Kiểm định toàn diện snapshot SQLite phục vụ nghiệm thu nhóm.
+
+        Kiểm tra:
+        - SHA-256 & dung lượng file SQLite
+        - PRAGMA integrity_check và PRAGMA foreign_key_check
+        - Số lượng bản ghi trên tất cả 6 bảng (species, images, 4 bảng đặc trưng)
+        - Tính hợp lệ đường dẫn (tương đối/tuyệt đối, trùng lặp)
+        - Độ đầy đủ mapping ảnh-ID-nhãn-nguồn-quyền sử dụng và thống kê duplicate_group_id
+        - Độ đầy đủ, kích thước, chuẩn hóa và không NaN/Inf của cả 4 ma trận đặc trưng
+        """
+        cur = self._conn.cursor()
+        integrity_rows = [str(r[0]) for r in cur.execute("PRAGMA integrity_check;").fetchall()]
+        fk_violations = [dict(r) for r in cur.execute("PRAGMA foreign_key_check;").fetchall()]
+
+        stats = self.get_database_stats()
+        counts = stats["table_counts"]
+
+        # Tính SHA-256 trên file DB hiện tại
+        sha256_hex = ""
+        if self.db_path.exists():
+            h = hashlib.sha256()
+            with self.db_path.open("rb") as f:
+                for chunk in iter(lambda: f.read(65536), b""):
+                    h.update(chunk)
+            sha256_hex = h.hexdigest()
+
+        # Kiểm tra mapping ảnh - ID - nhãn - nguồn - quyền sử dụng - near-duplicate
+        prov = cur.execute(
+            """
+            SELECT
+                COUNT(*) AS total,
+                SUM(CASE WHEN cub_image_id IS NOT NULL THEN 1 ELSE 0 END) AS with_cub_id,
+                SUM(CASE WHEN original_rel_path IS NOT NULL AND trim(original_rel_path) <> '' THEN 1 ELSE 0 END) AS with_orig_rel_path,
+                SUM(CASE WHEN source_dataset IS NOT NULL AND trim(source_dataset) <> '' THEN 1 ELSE 0 END) AS with_source_dataset,
+                SUM(CASE WHEN source_url IS NOT NULL AND trim(source_url) <> '' THEN 1 ELSE 0 END) AS with_source_url,
+                SUM(CASE WHEN license_status IS NOT NULL AND trim(license_status) <> '' THEN 1 ELSE 0 END) AS with_license_status,
+                SUM(CASE WHEN duplicate_group_id IS NOT NULL AND trim(duplicate_group_id) <> '' THEN 1 ELSE 0 END) AS in_duplicate_group,
+                SUM(CASE WHEN duplicate_group_id IS NULL OR trim(duplicate_group_id) = '' THEN 1 ELSE 0 END) AS independent_no_group
+            FROM images
+            """
+        ).fetchone()
+
+        mats = self.get_feature_matrices()
+        n_imgs = len(mats["image_ids"])
+        abs_paths = sum(1 for p in mats["image_paths"] if Path(p).is_absolute())
+        rel_paths = n_imgs - abs_paths
+
+        hsv_ok = bool(
+            n_imgs > 0
+            and mats["hsv"].shape == (n_imgs, 128)
+            and np.all(np.isfinite(mats["hsv"]))
+            and np.allclose(mats["hsv"].sum(axis=1), 1.0, atol=1e-4)
+        )
+        lbp_ok = bool(
+            n_imgs > 0
+            and mats["lbp"].shape == (n_imgs, 59)
+            and np.all(np.isfinite(mats["lbp"]))
+            and np.allclose(mats["lbp"].sum(axis=1), 1.0, atol=1e-4)
+        )
+        hu_ok = bool(
+            n_imgs > 0
+            and mats["hu_moments"].shape == (n_imgs, 7)
+            and np.all(np.isfinite(mats["hu_moments"]))
+        )
+        glcm = mats["glcm"]
+        glcm_ok = bool(
+            n_imgs > 0
+            and glcm.shape == (n_imgs, 6)
+            and np.all(np.isfinite(glcm))
+            and np.all(glcm[:, 0] >= 0.0)
+            and np.all(glcm[:, 1] >= 0.0)
+            and np.all((glcm[:, 2] >= 0.0) & (glcm[:, 2] <= 1.0001))
+            and np.all((glcm[:, 3] >= 0.0) & (glcm[:, 3] <= 1.0001))
+            and np.all((glcm[:, 4] >= 0.0) & (glcm[:, 4] <= 1.0001))
+            and np.all((glcm[:, 5] >= -1.0001) & (glcm[:, 5] <= 1.0001))
+        )
+
+        all_passed = bool(
+            integrity_rows == ["ok"]
+            and len(fk_violations) == 0
+            and stats["is_integrity_complete"]
+            and abs_paths == 0
+            and int(prov["with_source_dataset"] or 0) == counts["images"]
+            and int(prov["with_source_url"] or 0) == counts["images"]
+            and int(prov["with_license_status"] or 0) == counts["images"]
+            and hsv_ok
+            and lbp_ok
+            and hu_ok
+            and glcm_ok
+        )
+
+        return {
+            "db_path": str(self.db_path),
+            "db_size_bytes": self.db_path.stat().st_size if self.db_path.exists() else 0,
+            "db_size_kb": stats["db_size_kb"],
+            "sha256": sha256_hex,
+            "pragma_integrity_check": integrity_rows,
+            "pragma_foreign_key_check_errors": len(fk_violations),
+            "foreign_key_violations": fk_violations,
+            "table_counts": counts,
+            "is_table_counts_complete": stats["is_integrity_complete"],
+            "paths": {
+                "total": n_imgs,
+                "relative_paths": rel_paths,
+                "absolute_paths": abs_paths,
+                "sample_path": mats["image_paths"][0] if n_imgs > 0 else None,
+            },
+            "provenance_and_rights": {
+                "total": int(prov["total"] or 0),
+                "with_cub_id": int(prov["with_cub_id"] or 0),
+                "with_orig_rel_path": int(prov["with_orig_rel_path"] or 0),
+                "with_source_dataset": int(prov["with_source_dataset"] or 0),
+                "with_source_url": int(prov["with_source_url"] or 0),
+                "with_license_status": int(prov["with_license_status"] or 0),
+                "in_duplicate_group": int(prov["in_duplicate_group"] or 0),
+                "independent_no_group": int(prov["independent_no_group"] or 0),
+            },
+            "vectors": {
+                "hsv": {"shape": list(mats["hsv"].shape), "valid": hsv_ok},
+                "lbp": {"shape": list(mats["lbp"].shape), "valid": lbp_ok},
+                "hu_moments": {"shape": list(mats["hu_moments"].shape), "valid": hu_ok},
+                "glcm": {"shape": list(mats["glcm"].shape), "valid": glcm_ok},
+            },
+            "all_checks_passed": all_passed,
         }

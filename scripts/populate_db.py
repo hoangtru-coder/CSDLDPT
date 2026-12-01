@@ -14,6 +14,7 @@ if str(PROJECT_ROOT) not in sys.path:
 from config import (
     DEFAULT_CUB_DIR,
     DEFAULT_DB_PATH,
+    DEFAULT_GALLERY_MANIFEST,
     DEFAULT_METADATA_CSV,
     DEFAULT_PROCESSED_DIR,
     GLCM_ANGLES_DEG,
@@ -35,6 +36,7 @@ def main() -> None:
     )
     parser.add_argument("--processed-dir", type=Path, default=DEFAULT_PROCESSED_DIR)
     parser.add_argument("--metadata-csv", type=Path, default=DEFAULT_METADATA_CSV)
+    parser.add_argument("--gallery-manifest", type=Path, default=DEFAULT_GALLERY_MANIFEST)
     parser.add_argument("--cub-dir", type=Path, default=DEFAULT_CUB_DIR)
     parser.add_argument("--db", type=Path, default=DEFAULT_DB_PATH)
     parser.add_argument(
@@ -55,6 +57,7 @@ def main() -> None:
         processed_dir=args.processed_dir,
         cub_dir=args.cub_dir,
         metadata_csv=args.metadata_csv,
+        gallery_manifest=args.gallery_manifest,
         max_images=args.limit if args.limit > 0 else None,
     )
     print(f"      Đã ánh xạ thành công {len(metadata_list)} ảnh trong {args.processed_dir}")
@@ -87,6 +90,10 @@ def main() -> None:
                 file_format=meta.disk_path.suffix.lstrip(".").lower() or "jpg",
                 file_size_bytes=meta.disk_path.stat().st_size,
                 orientation="right",
+                source_dataset=meta.source_dataset,
+                source_url=meta.source_url,
+                license_status=meta.license_status,
+                duplicate_group_id=meta.duplicate_group_id,
                 features=features,
             )
         )

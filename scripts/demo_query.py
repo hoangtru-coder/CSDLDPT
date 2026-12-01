@@ -43,6 +43,7 @@ def main() -> None:
         print(f"Tên loài     : {rec.species_name} ({rec.species_code})")
         print(f"Đường dẫn    : {rec.image_path}")
         print(f"Kích thước   : {rec.width}x{rec.height} ({rec.file_format}), hướng={rec.orientation}")
+        print(f"Nguồn/Bản quyền: {rec.source_dataset} | {rec.license_status}")
         print(
             f"[HSV]        : dim={rec.features.hsv.vector_dim}, sum={rec.features.hsv.histogram.sum():.6f}, "
             f"dominant_hue={rec.features.hsv.dominant_hue}, "

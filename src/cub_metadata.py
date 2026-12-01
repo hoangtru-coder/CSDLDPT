@@ -27,6 +27,10 @@ class CUBBirdMetadata:
     species_code: Optional[str]                          # Vd: 010.Red_winged_Blackbird
     species_name: str                                    # Vd: Red winged Blackbird
     original_rel_path: Optional[str] = None              # Vd: 010.Red_winged_Blackbird/...jpg
+    source_dataset: str = "CUB-200-2011"
+    source_url: str = "https://data.caltech.edu/records/65de6-vp158"
+    license_status: str = "Noncommercial research/education; individual image rights retained"
+    duplicate_group_id: Optional[str] = None
     bbox: Optional[Tuple[float, float, float, float]] = None
     parts: Dict[int, Tuple[float, float]] = field(default_factory=dict)
 
@@ -51,14 +55,34 @@ def _species_name_from_filename(file_name: str) -> str:
     return raw.replace("_", " ").strip()
 
 
+def _load_gallery_manifest_map(gallery_manifest: Optional[Path]) -> Dict[str, Dict[str, str]]:
+    """Đọc bảng tra thông tin nguồn gốc, quyền sử dụng và duplicate_group_id từ gallery_manifest.csv."""
+    if gallery_manifest is None or not gallery_manifest.exists():
+        return {}
+    mapping: Dict[str, Dict[str, str]] = {}
+    with gallery_manifest.open("r", encoding="utf-8-sig", newline="") as f:
+        for row in csv.DictReader(f):
+            fn = (row.get("file_name") or row.get("filename") or "").strip()
+            if fn:
+                mapping[fn] = row
+    return mapping
+
+
 def load_filtered_birds_metadata(
     processed_dir: Path,
     metadata_csv: Optional[Path] = None,
     max_images: Optional[int] = None,
+    gallery_manifest: Optional[Path] = None,
 ) -> List[CUBBirdMetadata]:
     """Đọc toàn bộ metadata của bộ ảnh Filtered_Perched_Birds từ file CSV (hoặc quét thư mục)."""
     if not processed_dir.exists():
         raise FileNotFoundError(f"Không tìm thấy thư mục ảnh: {processed_dir}")
+
+    if gallery_manifest is None:
+        candidate_manifest = processed_dir.parent / "gallery_manifest.csv"
+        if candidate_manifest.exists():
+            gallery_manifest = candidate_manifest
+    manifest_map = _load_gallery_manifest_map(gallery_manifest)
 
     results: List[CUBBirdMetadata] = []
 
@@ -89,6 +113,18 @@ def load_filtered_birds_metadata(
 
                 orig_rel = row.get("orig_rel_path", "").strip() or None
 
+                m_row = manifest_map.get(file_name, {})
+                source_dataset = m_row.get("source_dataset", "").strip() or "CUB-200-2011"
+                source_url = (
+                    m_row.get("source_url", "").strip()
+                    or "https://data.caltech.edu/records/65de6-vp158"
+                )
+                license_status = (
+                    m_row.get("license", "").strip()
+                    or "Noncommercial research/education; individual image rights retained"
+                )
+                dup_group = m_row.get("duplicate_group_id", "").strip() or None
+
                 results.append(
                     CUBBirdMetadata(
                         processed_index=idx,
@@ -100,6 +136,10 @@ def load_filtered_birds_metadata(
                         species_code=species_code,
                         species_name=clean_name,
                         original_rel_path=orig_rel,
+                        source_dataset=source_dataset,
+                        source_url=source_url,
+                        license_status=license_status,
+                        duplicate_group_id=dup_group,
                     )
                 )
         return results
@@ -110,6 +150,7 @@ def load_filtered_birds_metadata(
         if max_images is not None and max_images > 0 and len(results) >= max_images:
             break
         clean_name = _species_name_from_filename(img_path.name)
+        m_row = manifest_map.get(img_path.name, {})
         results.append(
             CUBBirdMetadata(
                 processed_index=idx,
@@ -120,6 +161,12 @@ def load_filtered_birds_metadata(
                 cub_class_id=None,
                 species_code=None,
                 species_name=clean_name,
+                source_dataset=m_row.get("source_dataset", "").strip() or "CUB-200-2011",
+                source_url=m_row.get("source_url", "").strip()
+                or "https://data.caltech.edu/records/65de6-vp158",
+                license_status=m_row.get("license", "").strip()
+                or "Noncommercial research/education; individual image rights retained",
+                duplicate_group_id=m_row.get("duplicate_group_id", "").strip() or None,
             )
         )
     return results
@@ -130,6 +177,7 @@ def load_processed_birds_metadata(
     cub_dir: Optional[Path] = None,
     max_images: Optional[int] = None,
     metadata_csv: Optional[Path] = None,
+    gallery_manifest: Optional[Path] = None,
 ) -> List[CUBBirdMetadata]:
     """Hàm tương thích ngược: ưu tiên đọc từ CSV Filtered_Perched_Birds, fallback CUB_200_2011."""
     if metadata_csv is not None and metadata_csv.exists():
@@ -137,6 +185,7 @@ def load_processed_birds_metadata(
             processed_dir=processed_dir,
             metadata_csv=metadata_csv,
             max_images=max_images,
+            gallery_manifest=gallery_manifest,
         )
 
     # Kiểm tra nếu có file <folder>_metadata.csv nằm cạnh thư mục ảnh
@@ -146,6 +195,7 @@ def load_processed_birds_metadata(
             processed_dir=processed_dir,
             metadata_csv=sibling_csv,
             max_images=max_images,
+            gallery_manifest=gallery_manifest,
         )
 
     # Nếu không có CSV và có bộ Processed_Birds cũ + CUB_200_2011

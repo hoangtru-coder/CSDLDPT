@@ -37,9 +37,13 @@ CREATE TABLE IF NOT EXISTS images (
     height            INTEGER NOT NULL DEFAULT 240 CHECK (height > 0),
     file_format       TEXT NOT NULL DEFAULT 'jpg',
     file_size_bytes   INTEGER CHECK (file_size_bytes >= 0),
-    orientation       TEXT NOT NULL DEFAULT 'right'
-                      CHECK (orientation IN ('right', 'left', 'unknown')),
-    created_at        TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    orientation        TEXT NOT NULL DEFAULT 'right'
+                       CHECK (orientation IN ('right', 'left', 'unknown')),
+    source_dataset     TEXT NOT NULL DEFAULT 'CUB-200-2011',
+    source_url         TEXT NOT NULL DEFAULT 'https://data.caltech.edu/records/65de6-vp158',
+    license_status     TEXT NOT NULL DEFAULT 'Noncommercial research/education; individual image rights retained',
+    duplicate_group_id TEXT,
+    created_at         TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
     FOREIGN KEY (species_id)
         REFERENCES species(species_id)
         ON DELETE RESTRICT
@@ -185,6 +189,10 @@ SELECT
     i.width,
     i.height,
     i.orientation,
+    i.source_dataset,
+    i.source_url,
+    i.license_status,
+    i.duplicate_group_id,
     hsv.vector_dim       AS hsv_dim,
     hsv.dominant_hue,
     hsv.mean_h,
