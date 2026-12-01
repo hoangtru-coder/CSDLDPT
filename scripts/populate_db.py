@@ -93,6 +93,7 @@ def main() -> None:
                 source_dataset=meta.source_dataset,
                 source_url=meta.source_url,
                 license_status=meta.license_status,
+                provenance_verified=meta.provenance_verified,
                 duplicate_group_id=meta.duplicate_group_id,
                 features=features,
             )

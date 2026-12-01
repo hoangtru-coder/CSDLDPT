@@ -10,12 +10,8 @@ DEFAULT_DATASET_ROOT = Path(r"C:\Users\hoang\Downloads\Filtered_Perched_Birds_Fi
 DEFAULT_PROCESSED_DIR = DEFAULT_DATASET_ROOT / "Filtered_Perched_Birds"
 DEFAULT_METADATA_CSV = DEFAULT_DATASET_ROOT / "Filtered_Perched_Birds_metadata.csv"
 DEFAULT_GALLERY_MANIFEST = DEFAULT_DATASET_ROOT / "gallery_manifest.csv"
+DEFAULT_EXCLUDED_DUPLICATES = DEFAULT_DATASET_ROOT / "excluded_duplicates.csv"
 DEFAULT_CUB_DIR = Path(r"C:\BaiTap_CSDLDPT\CUB_200_2011")
-
-# Thông tin nguồn dữ liệu & trạng thái quyền sử dụng mặc định (Caltech CUB-200-2011)
-DEFAULT_SOURCE_DATASET = "CUB-200-2011"
-DEFAULT_SOURCE_URL = "https://data.caltech.edu/records/65de6-vp158"
-DEFAULT_LICENSE_STATUS = "Noncommercial research/education; individual image rights retained"
 
 # Kích thước ảnh chuẩn mặc định của bộ dữ liệu Filtered_Perched_Birds
 DEFAULT_IMAGE_WIDTH = 320

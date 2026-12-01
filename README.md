@@ -64,6 +64,7 @@ erDiagram
         TEXT source_dataset
         TEXT source_url
         TEXT license_status
+        INTEGER provenance_verified
         TEXT duplicate_group_id
         TEXT created_at
     }
@@ -164,9 +165,13 @@ python scripts/populate_db.py --reset
 python scripts/demo_query.py
 ```
 
-### Kiểm định snapshot CSDL (SHA-256, PRAGMA integrity_check, foreign_key_check, nguồn/bản quyền)
+### Kiểm định chỉ đọc snapshot CSDL (mode=ro, SHA-256, PRAGMA integrity/FK, nguồn/bản quyền & đối chiếu manifest)
 ```powershell
+# Kiểm định chỉ đọc tầng CSDL
 python scripts/verify_db.py
+
+# Kiểm định chỉ đọc + đối chiếu chéo với gallery_manifest.csv & excluded_duplicates.csv
+python scripts/verify_db.py --gallery-manifest path\to\gallery_manifest.csv --excluded-duplicates path\to\excluded_duplicates.csv
 ```
 
 ### Chạy bộ kiểm thử tự động (Unit & Integration Tests)

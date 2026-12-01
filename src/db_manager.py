@@ -11,11 +11,13 @@ Cung cấp đầy đủ các chức năng:
 
 from __future__ import annotations
 
+import csv
 import hashlib
 import json
 import sqlite3
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional
+from urllib.parse import quote
 import numpy as np
 
 from config import DEFAULT_DB_PATH, SCHEMA_PATH
@@ -54,18 +56,30 @@ class BirdDatabaseManager:
         self,
         db_path: str | Path = DEFAULT_DB_PATH,
         schema_path: str | Path = SCHEMA_PATH,
+        read_only: bool = False,
     ) -> None:
         self.db_path = Path(db_path)
         self.schema_path = Path(schema_path)
-        self.db_path.parent.mkdir(parents=True, exist_ok=True)
-        self._conn = sqlite3.connect(str(self.db_path))
+        self.read_only = bool(read_only)
+        if self.read_only:
+            if not self.db_path.exists():
+                raise FileNotFoundError(f"Không tìm thấy file CSDL để mở chỉ đọc: {self.db_path}")
+            uri = f"file:{quote(self.db_path.resolve().as_posix(), safe='/:')}?mode=ro"
+            self._conn = sqlite3.connect(uri, uri=True)
+        else:
+            self.db_path.parent.mkdir(parents=True, exist_ok=True)
+            self._conn = sqlite3.connect(str(self.db_path))
         self._conn.row_factory = sqlite3.Row
         self._configure_connection()
 
     def _configure_connection(self) -> None:
         self._conn.execute("PRAGMA foreign_keys = ON;")
-        self._conn.execute("PRAGMA journal_mode = DELETE;")
-        self._conn.execute("PRAGMA synchronous = NORMAL;")
+        if self.read_only:
+            # Bảo đảm tuyệt đối không ghi, không thay đổi journal_mode trên snapshot
+            self._conn.execute("PRAGMA query_only = ON;")
+        else:
+            self._conn.execute("PRAGMA journal_mode = DELETE;")
+            self._conn.execute("PRAGMA synchronous = NORMAL;")
 
     def close(self) -> None:
         if self._conn is not None:
@@ -318,6 +332,7 @@ class BirdDatabaseManager:
                     source_dataset = ?,
                     source_url = ?,
                     license_status = ?,
+                    provenance_verified = ?,
                     duplicate_group_id = ?
                 WHERE image_id = ?
                 """,
@@ -334,6 +349,7 @@ class BirdDatabaseManager:
                     record.source_dataset,
                     record.source_url,
                     record.license_status,
+                    1 if record.provenance_verified else 0,
                     record.duplicate_group_id,
                     image_id,
                 ),
@@ -345,8 +361,9 @@ class BirdDatabaseManager:
                     cub_image_id, species_id, file_name, image_path,
                     original_rel_path, width, height, file_format,
                     file_size_bytes, orientation,
-                    source_dataset, source_url, license_status, duplicate_group_id
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    source_dataset, source_url, license_status,
+                    provenance_verified, duplicate_group_id
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     record.cub_image_id,
@@ -362,6 +379,7 @@ class BirdDatabaseManager:
                     record.source_dataset,
                     record.source_url,
                     record.license_status,
+                    1 if record.provenance_verified else 0,
                     record.duplicate_group_id,
                 ),
             )
@@ -415,9 +433,10 @@ class BirdDatabaseManager:
         cub_class_id: Optional[int] = None,
         cub_image_id: Optional[int] = None,
         original_rel_path: Optional[str] = None,
-        source_dataset: str = "CUB-200-2011",
-        source_url: str = "https://data.caltech.edu/records/65de6-vp158",
-        license_status: str = "Noncommercial research/education; individual image rights retained",
+        source_dataset: Optional[str] = None,
+        source_url: Optional[str] = None,
+        license_status: Optional[str] = None,
+        provenance_verified: bool = False,
         duplicate_group_id: Optional[str] = None,
         stored_image_path: Optional[str] = None,
         base_dir: Optional[str | Path] = None,
@@ -427,6 +446,7 @@ class BirdDatabaseManager:
 
         Mặc định lưu `image_path` dưới dạng đường dẫn tương đối (vd: `Filtered_Perched_Birds/bird_0001_...jpg`)
         để file CSDL dễ dàng chia sẻ giữa nhiều máy tính khác nhau.
+        Không tự gán mặc định nguồn/bản quyền nếu chưa truyền tường minh từ manifest.
         """
         from .feature_extractor import BirdFeatureExtractor
 
@@ -461,6 +481,7 @@ class BirdDatabaseManager:
             source_dataset=source_dataset,
             source_url=source_url,
             license_status=license_status,
+            provenance_verified=provenance_verified,
             duplicate_group_id=duplicate_group_id,
             features=features,
         )
@@ -498,7 +519,8 @@ class BirdDatabaseManager:
             i.image_id, i.cub_image_id, i.species_id, i.file_name, i.image_path,
             i.original_rel_path, i.width, i.height, i.file_format,
             i.file_size_bytes, i.orientation,
-            i.source_dataset, i.source_url, i.license_status, i.duplicate_group_id,
+            i.source_dataset, i.source_url, i.license_status,
+            i.provenance_verified, i.duplicate_group_id,
             i.created_at,
             s.cub_class_id, s.species_code, s.species_name,
             hsv.h_bins, hsv.s_bins, hsv.v_bins, hsv.vector_dim AS hsv_dim,
@@ -576,9 +598,10 @@ class BirdDatabaseManager:
             file_format=str(row["file_format"]),
             file_size_bytes=row["file_size_bytes"],
             orientation=str(row["orientation"]),
-            source_dataset=str(row["source_dataset"]),
-            source_url=str(row["source_url"]),
-            license_status=str(row["license_status"]),
+            source_dataset=row["source_dataset"],
+            source_url=row["source_url"],
+            license_status=row["license_status"],
+            provenance_verified=bool(row["provenance_verified"]),
             duplicate_group_id=row["duplicate_group_id"],
             created_at=row["created_at"],
             features=BirdFeatures(
@@ -831,34 +854,47 @@ class BirdDatabaseManager:
             },
         }
 
-    def verify_database(self) -> Dict[str, Any]:
-        """Kiểm định toàn diện snapshot SQLite phục vụ nghiệm thu nhóm.
+    @staticmethod
+    def _compute_file_sha256(path: Path) -> str:
+        if not path.exists():
+            return ""
+        h = hashlib.sha256()
+        with path.open("rb") as f:
+            for chunk in iter(lambda: f.read(65536), b""):
+                h.update(chunk)
+        return h.hexdigest()
 
-        Kiểm tra:
-        - SHA-256 & dung lượng file SQLite
+    def verify_database(
+        self,
+        gallery_manifest: Optional[str | Path] = None,
+        excluded_duplicates: Optional[str | Path] = None,
+    ) -> Dict[str, Any]:
+        """Kiểm định toàn diện snapshot SQLite ở chế độ chỉ đọc phục vụ nghiệm thu nhóm.
+
+        Phạm vi kiểm định tầng CSDL (`db_checks_passed`):
+        - Mở kết nối chỉ đọc (mode=ro, PRAGMA query_only=ON) và bảo toàn SHA-256 trước/sau kiểm tra
         - PRAGMA integrity_check và PRAGMA foreign_key_check
-        - Số lượng bản ghi trên tất cả 6 bảng (species, images, 4 bảng đặc trưng)
-        - Tính hợp lệ đường dẫn (tương đối/tuyệt đối, trùng lặp)
-        - Độ đầy đủ mapping ảnh-ID-nhãn-nguồn-quyền sử dụng và thống kê duplicate_group_id
+        - Số lượng bản ghi đồng bộ trên cả 6 bảng (species, images, 4 bảng đặc trưng)
+        - Đường dẫn tương đối portable (không chứa đường dẫn tuyệt đối)
+        - Độ đầy đủ nguồn/URL/bản quyền ĐÃ XÁC MINH từ manifest (`provenance_verified = 1`,
+          không tự điền mặc định) và không trùng `duplicate_group_id` nội bộ trong bảng `images`
         - Độ đầy đủ, kích thước, chuẩn hóa và không NaN/Inf của cả 4 ma trận đặc trưng
+
+        Phạm vi kiểm định đối chiếu manifest (`manifest_cross_check`):
+        - Chỉ được kết luận khi truyền tường minh `gallery_manifest` (và tùy chọn `excluded_duplicates`).
+        - Không dùng `db_checks_passed` để thay thế cho kiểm định near-duplicate ở tầng dataset.
         """
+        sha256_before = self._compute_file_sha256(self.db_path)
+
         cur = self._conn.cursor()
+        query_only_flag = int(cur.execute("PRAGMA query_only;").fetchone()[0])
         integrity_rows = [str(r[0]) for r in cur.execute("PRAGMA integrity_check;").fetchall()]
         fk_violations = [dict(r) for r in cur.execute("PRAGMA foreign_key_check;").fetchall()]
 
         stats = self.get_database_stats()
         counts = stats["table_counts"]
 
-        # Tính SHA-256 trên file DB hiện tại
-        sha256_hex = ""
-        if self.db_path.exists():
-            h = hashlib.sha256()
-            with self.db_path.open("rb") as f:
-                for chunk in iter(lambda: f.read(65536), b""):
-                    h.update(chunk)
-            sha256_hex = h.hexdigest()
-
-        # Kiểm tra mapping ảnh - ID - nhãn - nguồn - quyền sử dụng - near-duplicate
+        # Kiểm tra mapping ảnh - ID - nhãn - nguồn - quyền sử dụng - duplicate_group_id
         prov = cur.execute(
             """
             SELECT
@@ -868,11 +904,26 @@ class BirdDatabaseManager:
                 SUM(CASE WHEN source_dataset IS NOT NULL AND trim(source_dataset) <> '' THEN 1 ELSE 0 END) AS with_source_dataset,
                 SUM(CASE WHEN source_url IS NOT NULL AND trim(source_url) <> '' THEN 1 ELSE 0 END) AS with_source_url,
                 SUM(CASE WHEN license_status IS NOT NULL AND trim(license_status) <> '' THEN 1 ELSE 0 END) AS with_license_status,
-                SUM(CASE WHEN duplicate_group_id IS NOT NULL AND trim(duplicate_group_id) <> '' THEN 1 ELSE 0 END) AS in_duplicate_group,
-                SUM(CASE WHEN duplicate_group_id IS NULL OR trim(duplicate_group_id) = '' THEN 1 ELSE 0 END) AS independent_no_group
+                SUM(CASE WHEN provenance_verified = 1 THEN 1 ELSE 0 END) AS with_verified_provenance,
+                SUM(CASE WHEN duplicate_group_id IS NOT NULL AND trim(duplicate_group_id) <> '' THEN 1 ELSE 0 END) AS with_duplicate_group_id,
+                SUM(CASE WHEN duplicate_group_id IS NULL OR trim(duplicate_group_id) = '' THEN 1 ELSE 0 END) AS without_duplicate_group_id
             FROM images
             """
         ).fetchone()
+
+        # Kiểm tra xem có >= 2 ảnh nào cùng mang chung 1 duplicate_group_id trong bảng images không
+        dup_collisions = [
+            {"duplicate_group_id": str(r["duplicate_group_id"]), "count": int(r["cnt"])}
+            for r in cur.execute(
+                """
+                SELECT duplicate_group_id, COUNT(*) AS cnt
+                FROM images
+                WHERE duplicate_group_id IS NOT NULL AND trim(duplicate_group_id) <> ''
+                GROUP BY duplicate_group_id
+                HAVING COUNT(*) > 1
+                """
+            ).fetchall()
+        ]
 
         mats = self.get_feature_matrices()
         n_imgs = len(mats["image_ids"])
@@ -909,25 +960,123 @@ class BirdDatabaseManager:
             and np.all((glcm[:, 5] >= -1.0001) & (glcm[:, 5] <= 1.0001))
         )
 
-        all_passed = bool(
+        # Đối chiếu tùy chọn với gallery_manifest.csv và excluded_duplicates.csv
+        manifest_report: Dict[str, Any] = {
+            "gallery_manifest_checked": False,
+            "excluded_duplicates_checked": False,
+            "passed": None,
+        }
+        if gallery_manifest is not None:
+            gm_path = Path(gallery_manifest)
+            if not gm_path.exists():
+                raise FileNotFoundError(f"Không tìm thấy gallery_manifest.csv: {gm_path}")
+            gm_rows = {}
+            with gm_path.open("r", encoding="utf-8-sig", newline="") as f:
+                for row in csv.DictReader(f):
+                    fn = (row.get("file_name") or row.get("filename") or "").strip()
+                    if fn:
+                        gm_rows[fn] = row
+
+            db_img_rows = cur.execute(
+                """
+                SELECT file_name, cub_image_id, original_rel_path,
+                       source_dataset, source_url, license_status, duplicate_group_id
+                FROM images
+                """
+            ).fetchall()
+
+            missing_in_manifest = 0
+            mismatched_provenance = 0
+            mismatched_dup_group = 0
+            for r in db_img_rows:
+                fn = str(r["file_name"])
+                m = gm_rows.get(fn)
+                if m is None:
+                    missing_in_manifest += 1
+                    continue
+                if (
+                    (r["source_dataset"] or "") != m.get("source_dataset", "").strip()
+                    or (r["source_url"] or "") != m.get("source_url", "").strip()
+                    or (r["license_status"] or "") != m.get("license", "").strip()
+                ):
+                    mismatched_provenance += 1
+                if (r["duplicate_group_id"] or "") != m.get("duplicate_group_id", "").strip():
+                    mismatched_dup_group += 1
+
+            manifest_report["gallery_manifest_checked"] = True
+            manifest_report["gallery_manifest_path"] = str(gm_path)
+            manifest_report["gallery_manifest_rows"] = len(gm_rows)
+            manifest_report["missing_in_manifest"] = missing_in_manifest
+            manifest_report["mismatched_provenance"] = mismatched_provenance
+            manifest_report["mismatched_duplicate_group_id"] = mismatched_dup_group
+            manifest_report["passed"] = (
+                len(gm_rows) == counts["images"]
+                and missing_in_manifest == 0
+                and mismatched_provenance == 0
+                and mismatched_dup_group == 0
+                and len(dup_collisions) == 0
+            )
+
+        if excluded_duplicates is not None:
+            ed_path = Path(excluded_duplicates)
+            if not ed_path.exists():
+                raise FileNotFoundError(f"Không tìm thấy excluded_duplicates.csv: {ed_path}")
+            excluded_keys = set()
+            with ed_path.open("r", encoding="utf-8-sig", newline="") as f:
+                for row in csv.DictReader(f):
+                    key = (row.get("candidate_key") or "").strip()
+                    if key:
+                        excluded_keys.add(key)
+            db_orig_rels = {
+                str(r[0])
+                for r in cur.execute(
+                    "SELECT original_rel_path FROM images WHERE original_rel_path IS NOT NULL"
+                ).fetchall()
+            }
+            leaked_excluded = sorted(db_orig_rels & excluded_keys)
+            manifest_report["excluded_duplicates_checked"] = True
+            manifest_report["excluded_duplicates_path"] = str(ed_path)
+            manifest_report["excluded_duplicates_rows"] = len(excluded_keys)
+            manifest_report["leaked_excluded_count"] = len(leaked_excluded)
+            if manifest_report["passed"] is None:
+                manifest_report["passed"] = len(leaked_excluded) == 0
+            else:
+                manifest_report["passed"] = bool(manifest_report["passed"]) and (len(leaked_excluded) == 0)
+
+        sha256_after = self._compute_file_sha256(self.db_path)
+        sha256_unchanged = bool(sha256_before) and (sha256_before == sha256_after)
+
+        total_imgs = int(prov["total"] or 0)
+        provenance_ok = bool(
+            total_imgs > 0
+            and int(prov["with_source_dataset"] or 0) == total_imgs
+            and int(prov["with_source_url"] or 0) == total_imgs
+            and int(prov["with_license_status"] or 0) == total_imgs
+            and int(prov["with_verified_provenance"] or 0) == total_imgs
+        )
+
+        db_checks_passed = bool(
             integrity_rows == ["ok"]
             and len(fk_violations) == 0
             and stats["is_integrity_complete"]
             and abs_paths == 0
-            and int(prov["with_source_dataset"] or 0) == counts["images"]
-            and int(prov["with_source_url"] or 0) == counts["images"]
-            and int(prov["with_license_status"] or 0) == counts["images"]
+            and provenance_ok
+            and len(dup_collisions) == 0
             and hsv_ok
             and lbp_ok
             and hu_ok
             and glcm_ok
+            and sha256_unchanged
         )
 
         return {
             "db_path": str(self.db_path),
             "db_size_bytes": self.db_path.stat().st_size if self.db_path.exists() else 0,
             "db_size_kb": stats["db_size_kb"],
-            "sha256": sha256_hex,
+            "opened_read_only": self.read_only,
+            "pragma_query_only": query_only_flag,
+            "sha256": sha256_after,
+            "sha256_unchanged_after_check": sha256_unchanged,
             "pragma_integrity_check": integrity_rows,
             "pragma_foreign_key_check_errors": len(fk_violations),
             "foreign_key_violations": fk_violations,
@@ -940,20 +1089,35 @@ class BirdDatabaseManager:
                 "sample_path": mats["image_paths"][0] if n_imgs > 0 else None,
             },
             "provenance_and_rights": {
-                "total": int(prov["total"] or 0),
+                "total": total_imgs,
                 "with_cub_id": int(prov["with_cub_id"] or 0),
                 "with_orig_rel_path": int(prov["with_orig_rel_path"] or 0),
                 "with_source_dataset": int(prov["with_source_dataset"] or 0),
                 "with_source_url": int(prov["with_source_url"] or 0),
                 "with_license_status": int(prov["with_license_status"] or 0),
-                "in_duplicate_group": int(prov["in_duplicate_group"] or 0),
-                "independent_no_group": int(prov["independent_no_group"] or 0),
+                "with_verified_provenance": int(prov["with_verified_provenance"] or 0),
+                "provenance_complete_and_verified": provenance_ok,
             },
+            "duplicate_group_metadata": {
+                "with_duplicate_group_id": int(prov["with_duplicate_group_id"] or 0),
+                "without_duplicate_group_id": int(prov["without_duplicate_group_id"] or 0),
+                "duplicate_group_id_collisions_in_db": dup_collisions,
+                "note": (
+                    "Giá trị NULL ở duplicate_group_id chỉ cho biết bản ghi không được gắn mã nhóm trong DB, "
+                    "không tự chứng minh đã kiểm soát near-duplicate ở tầng dataset nếu chưa đối chiếu manifest."
+                ),
+            },
+            "manifest_cross_check": manifest_report,
             "vectors": {
                 "hsv": {"shape": list(mats["hsv"].shape), "valid": hsv_ok},
                 "lbp": {"shape": list(mats["lbp"].shape), "valid": lbp_ok},
                 "hu_moments": {"shape": list(mats["hu_moments"].shape), "valid": hu_ok},
                 "glcm": {"shape": list(mats["glcm"].shape), "valid": glcm_ok},
             },
-            "all_checks_passed": all_passed,
+            "db_checks_passed": db_checks_passed,
+            "near_duplicate_verified_against_manifest": bool(
+                manifest_report["gallery_manifest_checked"]
+                and manifest_report["excluded_duplicates_checked"]
+                and manifest_report["passed"]
+            ),
         }

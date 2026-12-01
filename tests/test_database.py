@@ -101,11 +101,15 @@ def _make_sample_record(
         species_name=species_name,
         species_code=species_code,
         cub_class_id=cub_class_id,
-        width=256,
-        height=256,
+        width=320,
+        height=240,
         file_format="jpg",
         file_size_bytes=15200,
         orientation="right",
+        source_dataset="CUB-200-2011",
+        source_url="https://data.caltech.edu/records/65de6-vp158",
+        license_status="Noncommercial research/education; individual image rights retained",
+        provenance_verified=True,
         features=features,
     )
 
@@ -172,6 +176,7 @@ class TestBirdDatabase(unittest.TestCase):
         self.assertEqual(fetched.source_dataset, "CUB-200-2011")
         self.assertIn("caltech.edu", fetched.source_url)
         self.assertIn("Noncommercial", fetched.license_status)
+        self.assertTrue(fetched.provenance_verified)
         self.assertTrue(np.allclose(fetched.features.hsv.histogram, rec.features.hsv.histogram, atol=1e-6))
         self.assertTrue(np.allclose(fetched.features.lbp.histogram, rec.features.lbp.histogram, atol=1e-6))
         self.assertTrue(np.allclose(fetched.features.hu_moments.log_moments, rec.features.hu_moments.log_moments, atol=1e-6))
@@ -277,7 +282,34 @@ class TestBirdDatabase(unittest.TestCase):
         self.assertGreaterEqual(g_tex.correlation, -1.0)
         self.assertLessEqual(g_tex.correlation, 1.0)
 
-    def test_07_extract_real_image_and_store(self) -> None:
+    def test_07_readonly_and_unverified_provenance_rejection(self) -> None:
+        # 1. Bản ghi thiếu nguồn / chưa xác minh từ manifest phải bị verify_database() từ chối
+        unverified = _make_sample_record(
+            "unv.jpg", "Filtered_Perched_Birds/unv.jpg", "Cardinal", "017.Cardinal", 17, seed=77
+        )
+        unverified.source_dataset = None
+        unverified.source_url = None
+        unverified.license_status = None
+        unverified.provenance_verified = False
+        self.db.add_bird_image(unverified)
+        self.db.close()
+
+        # 2. Mở ở chế độ chỉ đọc (mode=ro, query_only=ON): cấm mọi ghi và giữ nguyên SHA-256
+        with BirdDatabaseManager(self.db_path, read_only=True) as ro_db:
+            report = ro_db.verify_database()
+            self.assertTrue(report["opened_read_only"])
+            self.assertEqual(report["pragma_query_only"], 1)
+            self.assertTrue(report["sha256_unchanged_after_check"])
+            self.assertFalse(report["provenance_and_rights"]["provenance_complete_and_verified"])
+            self.assertFalse(report["db_checks_passed"])
+            self.assertFalse(report["near_duplicate_verified_against_manifest"])
+            with self.assertRaises(sqlite3.OperationalError):
+                ro_db._conn.execute("DELETE FROM images")
+
+        # Mở lại để tearDown đóng sạch
+        self.db = BirdDatabaseManager(self.db_path)
+
+    def test_08_extract_real_image_and_store(self) -> None:
         try:
             exists = DEFAULT_PROCESSED_DIR.exists()
         except PermissionError:
@@ -319,7 +351,7 @@ class TestPopulatedBirdsDatabase(unittest.TestCase):
         if not DEFAULT_DB_PATH.exists():
             self.skipTest(f"Chưa chạy scripts/populate_db.py để tạo {DEFAULT_DB_PATH}")
 
-        with BirdDatabaseManager(DEFAULT_DB_PATH) as db:
+        with BirdDatabaseManager(DEFAULT_DB_PATH, read_only=True) as db:
             stats = db.get_database_stats()
             self.assertTrue(stats["is_integrity_complete"])
             self.assertEqual(stats["table_counts"]["images"], 1000)
@@ -361,17 +393,24 @@ class TestPopulatedBirdsDatabase(unittest.TestCase):
             self.assertTrue(np.all((glcm[:, 4] >= 0.0) & (glcm[:, 4] <= 1.0001)))  # energy
             self.assertTrue(np.all((glcm[:, 5] >= -1.0001) & (glcm[:, 5] <= 1.0001)))  # correlation
 
-            # Kiểm định toàn diện: SHA-256, PRAGMA integrity_check, foreign_key_check, nguồn & bản quyền
+            # Kiểm định chỉ đọc toàn diện: SHA-256, PRAGMA integrity_check, foreign_key_check, nguồn & bản quyền
             verify = db.verify_database()
-            self.assertTrue(verify["all_checks_passed"])
+            self.assertTrue(verify["opened_read_only"])
+            self.assertEqual(verify["pragma_query_only"], 1)
+            self.assertTrue(verify["sha256_unchanged_after_check"])
+            self.assertTrue(verify["db_checks_passed"])
             self.assertEqual(verify["pragma_integrity_check"], ["ok"])
             self.assertEqual(verify["pragma_foreign_key_check_errors"], 0)
             self.assertEqual(len(verify["sha256"]), 64)
             self.assertEqual(verify["provenance_and_rights"]["with_source_dataset"], 1000)
             self.assertEqual(verify["provenance_and_rights"]["with_source_url"], 1000)
             self.assertEqual(verify["provenance_and_rights"]["with_license_status"], 1000)
-            self.assertEqual(verify["provenance_and_rights"]["in_duplicate_group"], 48)
-            self.assertEqual(verify["provenance_and_rights"]["independent_no_group"], 952)
+            self.assertEqual(verify["provenance_and_rights"]["with_verified_provenance"], 1000)
+            self.assertEqual(verify["duplicate_group_metadata"]["with_duplicate_group_id"], 48)
+            self.assertEqual(verify["duplicate_group_metadata"]["without_duplicate_group_id"], 952)
+            self.assertEqual(verify["duplicate_group_metadata"]["duplicate_group_id_collisions_in_db"], [])
+            # Khi không truyền manifest ngoài, trường near_duplicate_verified_against_manifest phải là False
+            self.assertFalse(verify["near_duplicate_verified_against_manifest"])
 
 
 if __name__ == "__main__":

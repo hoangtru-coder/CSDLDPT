@@ -27,9 +27,10 @@ class CUBBirdMetadata:
     species_code: Optional[str]                          # Vd: 010.Red_winged_Blackbird
     species_name: str                                    # Vd: Red winged Blackbird
     original_rel_path: Optional[str] = None              # Vd: 010.Red_winged_Blackbird/...jpg
-    source_dataset: str = "CUB-200-2011"
-    source_url: str = "https://data.caltech.edu/records/65de6-vp158"
-    license_status: str = "Noncommercial research/education; individual image rights retained"
+    source_dataset: Optional[str] = None
+    source_url: Optional[str] = None
+    license_status: Optional[str] = None
+    provenance_verified: bool = False
     duplicate_group_id: Optional[str] = None
     bbox: Optional[Tuple[float, float, float, float]] = None
     parts: Dict[int, Tuple[float, float]] = field(default_factory=dict)
@@ -113,17 +114,20 @@ def load_filtered_birds_metadata(
 
                 orig_rel = row.get("orig_rel_path", "").strip() or None
 
-                m_row = manifest_map.get(file_name, {})
-                source_dataset = m_row.get("source_dataset", "").strip() or "CUB-200-2011"
-                source_url = (
-                    m_row.get("source_url", "").strip()
-                    or "https://data.caltech.edu/records/65de6-vp158"
-                )
-                license_status = (
-                    m_row.get("license", "").strip()
-                    or "Noncommercial research/education; individual image rights retained"
-                )
-                dup_group = m_row.get("duplicate_group_id", "").strip() or None
+                m_row = manifest_map.get(file_name)
+                if m_row is not None:
+                    source_dataset = m_row.get("source_dataset", "").strip() or None
+                    source_url = m_row.get("source_url", "").strip() or None
+                    license_status = m_row.get("license", "").strip() or None
+                    provenance_verified = bool(source_dataset and source_url and license_status)
+                    dup_group = m_row.get("duplicate_group_id", "").strip() or None
+                else:
+                    # KHÔNG tự điền mặc định CUB/Caltech nếu ảnh không có trong gallery_manifest.csv
+                    source_dataset = None
+                    source_url = None
+                    license_status = None
+                    provenance_verified = False
+                    dup_group = None
 
                 results.append(
                     CUBBirdMetadata(
@@ -139,6 +143,7 @@ def load_filtered_birds_metadata(
                         source_dataset=source_dataset,
                         source_url=source_url,
                         license_status=license_status,
+                        provenance_verified=provenance_verified,
                         duplicate_group_id=dup_group,
                     )
                 )
@@ -150,7 +155,19 @@ def load_filtered_birds_metadata(
         if max_images is not None and max_images > 0 and len(results) >= max_images:
             break
         clean_name = _species_name_from_filename(img_path.name)
-        m_row = manifest_map.get(img_path.name, {})
+        m_row = manifest_map.get(img_path.name)
+        if m_row is not None:
+            source_dataset = m_row.get("source_dataset", "").strip() or None
+            source_url = m_row.get("source_url", "").strip() or None
+            license_status = m_row.get("license", "").strip() or None
+            provenance_verified = bool(source_dataset and source_url and license_status)
+            dup_group = m_row.get("duplicate_group_id", "").strip() or None
+        else:
+            source_dataset = None
+            source_url = None
+            license_status = None
+            provenance_verified = False
+            dup_group = None
         results.append(
             CUBBirdMetadata(
                 processed_index=idx,
@@ -161,12 +178,11 @@ def load_filtered_birds_metadata(
                 cub_class_id=None,
                 species_code=None,
                 species_name=clean_name,
-                source_dataset=m_row.get("source_dataset", "").strip() or "CUB-200-2011",
-                source_url=m_row.get("source_url", "").strip()
-                or "https://data.caltech.edu/records/65de6-vp158",
-                license_status=m_row.get("license", "").strip()
-                or "Noncommercial research/education; individual image rights retained",
-                duplicate_group_id=m_row.get("duplicate_group_id", "").strip() or None,
+                source_dataset=source_dataset,
+                source_url=source_url,
+                license_status=license_status,
+                provenance_verified=provenance_verified,
+                duplicate_group_id=dup_group,
             )
         )
     return results

@@ -165,8 +165,9 @@ class BirdImageRecord:
     file_format: str = "jpg"
     file_size_bytes: Optional[int] = None
     orientation: str = "right"
-    source_dataset: str = "CUB-200-2011"
-    source_url: str = "https://data.caltech.edu/records/65de6-vp158"
-    license_status: str = "Noncommercial research/education; individual image rights retained"
+    source_dataset: Optional[str] = None
+    source_url: Optional[str] = None
+    license_status: Optional[str] = None
+    provenance_verified: bool = False
     duplicate_group_id: Optional[str] = None
     created_at: Optional[str] = None
