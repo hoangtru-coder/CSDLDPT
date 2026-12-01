@@ -332,21 +332,20 @@ class BirdFeatureExtractor:
     # Đặc trưng 3: Shape Feature (7 Hu Moments)
     # ------------------------------------------------------------------
     def extract_hu_moments(self, bird_mask: np.ndarray) -> HuMomentsFeature:
-        """Tính 7 Hu Moments bất biến (tịnh tiến, tỷ lệ, quay) trên mặt nạ chim."""
-        binary = (bird_mask > 0).astype(np.uint8)
-        moments = cv2.moments(binary, binaryImage=True)
+        """Tính 7 Hu Moments theo FeatureSpec thống nhất với Người 2 (MinhNVT61/BirdFeatureExtraction).
+
+        - Tính moments trên mặt nạ nhị phân mức 0/255: `binary = (bird_mask > 0).astype(np.uint8) * 255`.
+        - Biến đổi log bảo toàn dấu: `sign(h) * log10(|h| + 1e-30)` (float32).
+        """
+        binary_255 = (bird_mask > 0).astype(np.uint8) * 255
+        moments = cv2.moments(binary_255)
         raw_hu = cv2.HuMoments(moments).flatten().astype(np.float64)
 
-        # Biến đổi log bảo toàn dấu để đưa 7 giá trị về cùng thang đo
-        log_hu = np.zeros(7, dtype=np.float32)
-        for i, val in enumerate(raw_hu):
-            abs_v = abs(float(val))
-            if abs_v > 1e-30:
-                log_hu[i] = float(-math.copysign(1.0, val) * math.log10(abs_v))
-            else:
-                log_hu[i] = 0.0
+        # Signed log transform thống nhất với MinhNVT61/BirdFeatureExtraction (hu_feature.py)
+        log_hu = (np.sign(raw_hu) * np.log10(np.abs(raw_hu) + 1e-30)).astype(np.float32)
 
         # Diện tích và tỷ lệ khung bao của đường bao chim lớn nhất
+        binary = (bird_mask > 0).astype(np.uint8)
         contours, _ = cv2.findContours(binary, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
         if contours:
             largest = max(contours, key=cv2.contourArea)
@@ -498,12 +497,12 @@ class BirdFeatureExtractor:
             )
 
         return GLCMFeature(
-            contrast=round(float(np.mean(contrasts)), 6),
-            dissimilarity=round(float(np.mean(dissimilarities)), 6),
-            homogeneity=round(float(np.mean(homogeneities)), 6),
-            asm=round(float(np.mean(asms)), 6),
-            energy=round(float(np.mean(energies)), 6),
-            correlation=round(float(np.mean(correlations)), 6),
+            contrast=float(np.mean(contrasts)),
+            dissimilarity=float(np.mean(dissimilarities)),
+            homogeneity=float(np.mean(homogeneities)),
+            asm=float(np.mean(asms)),
+            energy=float(np.mean(energies)),
+            correlation=float(np.mean(correlations)),
             levels=self.glcm_levels,
             distances=self.glcm_distances,
             angles_deg=self.glcm_angles_deg,

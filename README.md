@@ -138,7 +138,7 @@ erDiagram
 | :--- | :--- | :--- | :--- |
 | `feature_hsv` | Color Histogram (HSV) | 128 chiều (`8×4×4`), `BLOB` float32 + `JSON` | Ưu tiên vùng đối tượng chim, chuẩn hóa L1 ($\sum \hat{H}(b)=1$) |
 | `feature_lbp` | Texture Feature (LBP) | 59 chiều (`P=8, R=1, uniform`), `BLOB` float32 + `JSON` | Tính theo $LBP_{8,1} = \sum_{p=0}^7 s(g_p - g_c)2^p$, lưu thêm `entropy` & `energy` |
-| `feature_hu_moments` | Shape Feature (Hu Moments) | 7 giá trị (`hu1..hu7`), `BLOB` float32 + `raw_hu_json` | Biến đổi log bảo toàn dấu $-\operatorname{sign}(h_i)\log_{10}(\|h_i\|)$ |
+| `feature_hu_moments` | Shape Feature (Hu Moments) | 7 giá trị (`hu1..hu7`), `BLOB` float32 + `raw_hu_json` | Biến đổi log bảo toàn dấu $\operatorname{sign}(h_i)\log_{10}(\|h_i\| + 10^{-30})$ trên mask 0/255 (khớp 100% `MinhNVT61/BirdFeatureExtraction`) |
 | `feature_glcm` | Texture Features (GLCM) | 6 chiều (`contrast`, `dissimilarity`, `homogeneity`, `asm`, `energy`, `correlation`), `BLOB` float32 + `JSON` | Lượng tử hóa 32 mức xám; khoảng cách $d \in \{1, 2, 3\}$; 4 hướng $0^\circ, 45^\circ, 90^\circ, 135^\circ$; lấy trung bình trên 12 ma trận GLCM |
 
 ---
