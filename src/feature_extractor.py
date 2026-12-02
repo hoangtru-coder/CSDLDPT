@@ -191,7 +191,7 @@ class BirdFeatureExtractor:
             best_mask[labels == best_label] = 255
 
         # Kiểm tra tính hợp lý về diện tích (chim thường chiếm 8%..95% khung ROI)
-        fg_ratio = float(np.count_nonzero(best_mask)) / float(h * w)
+        fg_ratio = float(np.count_nonzero(best_mask)) / max(float(h * w), 1.0)
         if fg_ratio < 0.08 or fg_ratio > 0.95:
             best_mask = np.zeros((h, w), dtype=np.uint8)
             cv2.ellipse(
@@ -274,14 +274,13 @@ class BirdFeatureExtractor:
         h, w = gray.shape
         if h < 3 or w < 3:
             zeros = np.zeros(59, dtype=np.float32)
-            zeros[0] = 1.0
             return LBPFeature(
                 histogram=zeros,
                 neighbors_p=self.lbp_neighbors_p,
                 radius_r=self.lbp_radius_r,
                 method="uniform",
                 texture_entropy=0.0,
-                texture_energy=1.0,
+                texture_energy=0.0,
             )
 
         center = gray[1:-1, 1:-1]
@@ -304,7 +303,8 @@ class BirdFeatureExtractor:
         # Ánh xạ sang 59 mẫu uniform
         lbp_uniform = _UNIFORM_LBP_LUT[lbp_code]
 
-        if mask is not None:
+        # Xử lý an toàn khi mask không hợp lệ (sai kích thước hoặc rỗng toàn 0 -> fallback toàn ROI)
+        if mask is not None and mask.shape[:2] == gray.shape:
             inner_mask = mask[1:-1, 1:-1] > 0
             values = lbp_uniform[inner_mask] if np.any(inner_mask) else lbp_uniform.ravel()
         else:
@@ -332,20 +332,26 @@ class BirdFeatureExtractor:
     # Đặc trưng 3: Shape Feature (7 Hu Moments)
     # ------------------------------------------------------------------
     def extract_hu_moments(self, bird_mask: np.ndarray) -> HuMomentsFeature:
-        """Tính 7 Hu Moments theo FeatureSpec thống nhất với Người 2 (MinhNVT61/BirdFeatureExtraction).
+        """Tính 7 Hu Moments theo FeatureSpec chính thức (đồng bộ MinhNVT61/BirdFeatureExtraction @ 0fa4c2a).
 
-        - Tính moments trên mặt nạ nhị phân mức 0/255: `binary = (bird_mask > 0).astype(np.uint8) * 255`.
-        - Biến đổi log bảo toàn dấu: `sign(h) * log10(|h| + 1e-30)` (float32).
+        - Chuyển mask về nhị phân 0/1: `binary = (bird_mask > 0).astype(np.uint8)`.
+        - Tính moments: `cv2.moments(binary, binaryImage=True)` -> `cv2.HuMoments(moments)`.
+        - Signed log transform: `-sign(h) * log10(|h|)` nếu `|h| > 1e-30`, ngược lại `0.0` (float32).
         """
-        binary_255 = (bird_mask > 0).astype(np.uint8) * 255
-        moments = cv2.moments(binary_255)
+        binary = (bird_mask > 0).astype(np.uint8)
+        moments = cv2.moments(binary, binaryImage=True)
         raw_hu = cv2.HuMoments(moments).flatten().astype(np.float64)
 
-        # Signed log transform thống nhất với MinhNVT61/BirdFeatureExtraction (hu_feature.py)
-        log_hu = (np.sign(raw_hu) * np.log10(np.abs(raw_hu) + 1e-30)).astype(np.float32)
+        log_hu = np.zeros(7, dtype=np.float64)
+        for i, val in enumerate(raw_hu):
+            abs_v = abs(float(val))
+            if abs_v > 1e-30:
+                log_hu[i] = -math.copysign(1.0, val) * math.log10(abs_v)
+            else:
+                log_hu[i] = 0.0
+        log_hu_f32 = log_hu.astype(np.float32)
 
         # Diện tích và tỷ lệ khung bao của đường bao chim lớn nhất
-        binary = (bird_mask > 0).astype(np.uint8)
         contours, _ = cv2.findContours(binary, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
         if contours:
             largest = max(contours, key=cv2.contourArea)
@@ -358,7 +364,7 @@ class BirdFeatureExtractor:
             aspect_ratio = float(w) / float(max(h, 1))
 
         return HuMomentsFeature(
-            log_moments=log_hu,
+            log_moments=log_hu_f32,
             raw_moments=raw_hu,
             contour_area=round(area, 2),
             aspect_ratio=round(aspect_ratio, 6),
@@ -520,6 +526,8 @@ class BirdFeatureExtractor:
         Trả về: (BirdFeatures, (width, height)).
         """
         img_bgr = load_image_bgr(image_path)
+        if img_bgr.ndim != 3 or img_bgr.shape[2] != 3:
+            raise ValueError(f"Ảnh phải có đúng 3 kênh màu BGR, nhận được shape={img_bgr.shape}")
         height, width = img_bgr.shape[:2]
 
         roi_bgr, _ = self.crop_black_padding(img_bgr)

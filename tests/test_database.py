@@ -309,7 +309,36 @@ class TestBirdDatabase(unittest.TestCase):
         # Mở lại để tearDown đóng sạch
         self.db = BirdDatabaseManager(self.db_path)
 
-    def test_08_extract_real_image_and_store(self) -> None:
+    def test_08_feature_spec_edge_cases_lbp_and_hu(self) -> None:
+        extractor = BirdFeatureExtractor()
+        rng = np.random.default_rng(123)
+        roi = rng.integers(0, 256, size=(64, 64, 3), dtype=np.uint8)
+
+        # A03: LBP khi mask rỗng toàn 0 hoặc sai kích thước phải fallback an toàn và chuẩn hóa L1 = 1
+        empty_mask = np.zeros((64, 64), dtype=np.uint8)
+        wrong_shape_mask = np.ones((32, 32), dtype=np.uint8) * 255
+        lbp_full = extractor.extract_lbp(roi, mask=None)
+        lbp_empty = extractor.extract_lbp(roi, mask=empty_mask)
+        lbp_wrong = extractor.extract_lbp(roi, mask=wrong_shape_mask)
+        self.assertTrue(np.allclose(lbp_empty.histogram, lbp_full.histogram, atol=1e-6))
+        self.assertTrue(np.allclose(lbp_wrong.histogram, lbp_full.histogram, atol=1e-6))
+        self.assertAlmostEqual(float(lbp_empty.histogram.sum()), 1.0, places=5)
+
+        # Ảnh siêu nhỏ < 3x3 trả vector 0 (59 chiều, float32) khớp MinhNVT61/BirdFeatureExtraction
+        tiny = np.zeros((2, 2, 3), dtype=np.uint8)
+        lbp_tiny = extractor.extract_lbp(tiny)
+        self.assertEqual(lbp_tiny.histogram.shape, (59,))
+        self.assertEqual(float(lbp_tiny.histogram.sum()), 0.0)
+
+        # A01: Hu Moments trên mặt nạ nhị phân 0/1 với signed log -sign(h)*log10(|h|)
+        circle_mask = np.zeros((100, 100), dtype=np.uint8)
+        circle_mask[25:75, 20:80] = 255
+        hu = extractor.extract_hu_moments(circle_mask)
+        self.assertEqual(hu.log_moments.shape, (7,))
+        self.assertGreater(float(hu.log_moments[0]), 0.0)  # -sign(>0)*log10(<1) > 0
+        self.assertTrue(np.all(np.isfinite(hu.log_moments)))
+
+    def test_09_extract_real_image_and_store(self) -> None:
         try:
             exists = DEFAULT_PROCESSED_DIR.exists()
         except PermissionError:

@@ -8,6 +8,7 @@ Dự án xây dựng hoàn chỉnh tầng Cơ Sở Dữ Liệu (SQLite 3 + Pytho
 
 ```text
 bird_cbir_db/
+├── FeatureSpec.md             # Đặc tả đặc trưng 200D chính thức đồng bộ với MinhNVT61/BirdFeatureExtraction (@ 0fa4c2a)
 ├── config.py                  # Cấu hình đường dẫn dataset, file CSDL và tham số 4 đặc trưng
 ├── requirements.txt           # Danh sách thư viện Python cần thiết (numpy, opencv-python)
 ├── sql/
@@ -138,7 +139,7 @@ erDiagram
 | :--- | :--- | :--- | :--- |
 | `feature_hsv` | Color Histogram (HSV) | 128 chiều (`8×4×4`), `BLOB` float32 + `JSON` | Ưu tiên vùng đối tượng chim, chuẩn hóa L1 ($\sum \hat{H}(b)=1$) |
 | `feature_lbp` | Texture Feature (LBP) | 59 chiều (`P=8, R=1, uniform`), `BLOB` float32 + `JSON` | Tính theo $LBP_{8,1} = \sum_{p=0}^7 s(g_p - g_c)2^p$, lưu thêm `entropy` & `energy` |
-| `feature_hu_moments` | Shape Feature (Hu Moments) | 7 giá trị (`hu1..hu7`), `BLOB` float32 + `raw_hu_json` | Biến đổi log bảo toàn dấu $\operatorname{sign}(h_i)\log_{10}(\|h_i\| + 10^{-30})$ trên mask 0/255 (khớp 100% `MinhNVT61/BirdFeatureExtraction`) |
+| `feature_hu_moments` | Shape Feature (Hu Moments) | 7 giá trị (`hu1..hu7`), `BLOB` float32 + `raw_hu_json` | Biến đổi log bảo toàn dấu $-\operatorname{sign}(h_i)\log_{10}(\|h_i\|)$ ($\varepsilon=10^{-30}$) trên mask nhị phân 0/1 (khớp 100% `MinhNVT61/BirdFeatureExtraction @ 0fa4c2a`) |
 | `feature_glcm` | Texture Features (GLCM) | 6 chiều (`contrast`, `dissimilarity`, `homogeneity`, `asm`, `energy`, `correlation`), `BLOB` float32 + `JSON` | Lượng tử hóa 32 mức xám; khoảng cách $d \in \{1, 2, 3\}$; 4 hướng $0^\circ, 45^\circ, 90^\circ, 135^\circ$; lấy trung bình trên 12 ma trận GLCM |
 
 ---
@@ -170,8 +171,8 @@ python scripts/demo_query.py
 # Kiểm định chỉ đọc tầng CSDL
 python scripts/verify_db.py
 
-# Kiểm định chỉ đọc + đối chiếu chéo với gallery_manifest.csv & excluded_duplicates.csv
-python scripts/verify_db.py --gallery-manifest path\to\gallery_manifest.csv --excluded-duplicates path\to\excluded_duplicates.csv
+# Kiểm định chỉ đọc + đối chiếu chéo với manifest & output/features.csv (200D)
+python scripts/verify_db.py --gallery-manifest path\to\gallery_manifest.csv --excluded-duplicates path\to\excluded_duplicates.csv --features-csv path\to\features.csv
 ```
 
 ### Chạy bộ kiểm thử tự động (Unit & Integration Tests)

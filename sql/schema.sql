@@ -100,8 +100,8 @@ CREATE TABLE IF NOT EXISTS feature_lbp (
 
 -- ----------------------------------------------------------------------------
 -- 5. BẢNG FEATURE_HU_MOMENTS: Lưu đặc trưng hình dạng tổng thể (7 Hu Moments)
---    - hu1..hu7: 7 giá trị sau biến đổi log bảo toàn dấu sign(h)*log10(|h| + 1e-30)
---      trên mặt nạ nhị phân mức 0/255 (thống nhất FeatureSpec với MinhNVT61/BirdFeatureExtraction)
+--    - hu1..hu7: 7 giá trị sau biến đổi log bảo toàn dấu -sign(h)*log10(|h|) nếu |h| > 1e-30,
+--      ngược lại 0.0 trên mặt nạ nhị phân 0/1 (thống nhất FeatureSpec với MinhNVT61/BirdFeatureExtraction @ 0fa4c2a)
 --    - raw_hu_json: 7 giá trị Hu Moments nguyên bản trước biến đổi log
 --    - vector_blob: mảng float32 gồm 7 phần tử [hu1..hu7]
 -- ----------------------------------------------------------------------------

@@ -868,6 +868,8 @@ class BirdDatabaseManager:
         self,
         gallery_manifest: Optional[str | Path] = None,
         excluded_duplicates: Optional[str | Path] = None,
+        features_csv: Optional[str | Path] = None,
+        atol: float = 1e-6,
     ) -> Dict[str, Any]:
         """Kiểm định toàn diện snapshot SQLite ở chế độ chỉ đọc phục vụ nghiệm thu nhóm.
 
@@ -1046,6 +1048,92 @@ class BirdDatabaseManager:
         sha256_after = self._compute_file_sha256(self.db_path)
         sha256_unchanged = bool(sha256_before) and (sha256_before == sha256_after)
 
+        # Đối chiếu tùy chọn 1.000 ảnh × 200 chiều giữa SQLite và features.csv của Người 2 (A06, A08)
+        csv_parity_report: Dict[str, Any] = {
+            "checked": False,
+            "passed": None,
+        }
+        if features_csv is not None:
+            csv_path = Path(features_csv)
+            if not csv_path.exists():
+                raise FileNotFoundError(f"Không tìm thấy features.csv: {csv_path}")
+
+            expected_cols = (
+                ["image_name"]
+                + [f"HSV_{i}" for i in range(1, 129)]
+                + [f"LBP_{i}" for i in range(1, 60)]
+                + [f"HU_{i}" for i in range(1, 8)]
+                + [
+                    "GLCM_Contrast",
+                    "GLCM_Dissimilarity",
+                    "GLCM_Homogeneity",
+                    "GLCM_ASM",
+                    "GLCM_Energy",
+                    "GLCM_Correlation",
+                ]
+            )
+            with csv_path.open("r", encoding="utf-8-sig", newline="") as f:
+                reader = csv.reader(f)
+                header = next(reader, [])
+                csv_rows = list(reader)
+
+            header_exact_order = header == expected_cols
+            csv_map: Dict[str, np.ndarray] = {}
+            csv_non_finite = 0
+            for row in csv_rows:
+                if len(row) != 201:
+                    continue
+                vec = np.array([float(x) for x in row[1:]], dtype=np.float32)
+                if not np.all(np.isfinite(vec)):
+                    csv_non_finite += 1
+                csv_map[row[0].strip()] = vec
+
+            db_fns = mats["file_names"]
+            missing_in_csv = [fn for fn in db_fns if fn not in csv_map]
+            extra_in_csv = [fn for fn in csv_map if fn not in set(db_fns)]
+
+            if not missing_in_csv and n_imgs > 0:
+                csv_mat = np.vstack([csv_map[fn] for fn in db_fns])
+                max_diff_hsv = float(np.max(np.abs(mats["hsv"] - csv_mat[:, 0:128])))
+                max_diff_lbp = float(np.max(np.abs(mats["lbp"] - csv_mat[:, 128:187])))
+                max_diff_hu = float(np.max(np.abs(mats["hu_moments"] - csv_mat[:, 187:194])))
+                max_diff_glcm = float(np.max(np.abs(mats["glcm"] - csv_mat[:, 194:200])))
+                db_concat = np.hstack([mats["hsv"], mats["lbp"], mats["hu_moments"], mats["glcm"]])
+                exact_200d_matches = int(np.sum(np.all(db_concat == csv_mat, axis=1)))
+                parity_ok = bool(
+                    header_exact_order
+                    and len(csv_rows) == n_imgs
+                    and len(extra_in_csv) == 0
+                    and csv_non_finite == 0
+                    and max_diff_hsv <= atol
+                    and max_diff_lbp <= atol
+                    and max_diff_hu <= atol
+                    and max_diff_glcm <= atol
+                )
+            else:
+                max_diff_hsv = max_diff_lbp = max_diff_hu = max_diff_glcm = None
+                exact_200d_matches = 0
+                parity_ok = False
+
+            csv_parity_report = {
+                "checked": True,
+                "features_csv_path": str(csv_path),
+                "csv_rows": len(csv_rows),
+                "csv_columns": len(header),
+                "header_exact_200d_order": header_exact_order,
+                "csv_non_finite_rows": csv_non_finite,
+                "missing_in_csv": len(missing_in_csv),
+                "extra_in_csv": len(extra_in_csv),
+                "max_abs_diff": {
+                    "hsv": max_diff_hsv,
+                    "lbp": max_diff_lbp,
+                    "hu_moments": max_diff_hu,
+                    "glcm": max_diff_glcm,
+                },
+                "exact_bit_for_bit_200d_matches": exact_200d_matches,
+                "passed": parity_ok,
+            }
+
         total_imgs = int(prov["total"] or 0)
         provenance_ok = bool(
             total_imgs > 0
@@ -1108,6 +1196,7 @@ class BirdDatabaseManager:
                 ),
             },
             "manifest_cross_check": manifest_report,
+            "csv_parity_check": csv_parity_report,
             "vectors": {
                 "hsv": {"shape": list(mats["hsv"].shape), "valid": hsv_ok},
                 "lbp": {"shape": list(mats["lbp"].shape), "valid": lbp_ok},

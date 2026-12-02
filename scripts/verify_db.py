@@ -50,6 +50,12 @@ def main() -> None:
         help="Tùy chọn: xác minh không có ảnh bị loại trùng nào trong excluded_duplicates.csv lọt vào DB.",
     )
     parser.add_argument(
+        "--features-csv",
+        type=Path,
+        default=None,
+        help="Tùy chọn: đối chiếu 1.000 ảnh × 200 chiều (thứ tự cột, NaN/Inf, sai số) với output/features.csv.",
+    )
+    parser.add_argument(
         "--json",
         dest="json_out",
         type=Path,
@@ -66,6 +72,7 @@ def main() -> None:
         report = db.verify_database(
             gallery_manifest=args.gallery_manifest,
             excluded_duplicates=args.excluded_duplicates,
+            features_csv=args.features_csv,
         )
 
     if args.json_out is not None:
@@ -131,10 +138,29 @@ def main() -> None:
             )
         print(f"   => Kết quả đối chiếu manifest: {'ĐẠT' if mc['passed'] else 'LỖI'}")
 
-    print("\n6. Độ đầy đủ & tính hợp lệ 4 vector đặc trưng (lưu ý: cần đồng bộ FeatureSpec với Phần 4):")
+    print("\n6. Độ đầy đủ & tính hợp lệ 4 vector đặc trưng (200D = HSV 128 + LBP 59 + Hu 7 + GLCM 6):")
     for name, info in report["vectors"].items():
         status = "ĐẠT" if info["valid"] else "LỖI"
         print(f"   - {name:<12}: shape={tuple(info['shape'])} | hợp lệ (hữu hạn & chuẩn hóa)={status}")
+
+    cp = report["csv_parity_check"]
+    print("\n7. Đối chiếu chéo 200 chiều giữa SQLite và features.csv (A06, A08):")
+    if not cp["checked"]:
+        print("   - Chưa chạy (truyền --features-csv <path/to/features.csv> để đối chiếu 200D).")
+    else:
+        diffs = cp["max_abs_diff"]
+        print(
+            f"   - CSV rows={cp['csv_rows']}, cols={cp['csv_columns']}, "
+            f"đúng thứ tự 200D={cp['header_exact_200d_order']}, NaN/Inf rows={cp['csv_non_finite_rows']}"
+        )
+        print(
+            f"   - Max abs diff: HSV={diffs['hsv']}, LBP={diffs['lbp']}, "
+            f"Hu={diffs['hu_moments']}, GLCM={diffs['glcm']}"
+        )
+        print(
+            f"   - Khớp bit-for-bit 200D: {cp['exact_bit_for_bit_200d_matches']}/{report['table_counts']['images']} "
+            f"| Kết quả: {'ĐẠT' if cp['passed'] else 'LỖI'}"
+        )
 
     print("-" * 78)
     print(f"KẾT LUẬN TẦNG CSDL (integrity/FK/path/provenance/vector): {'ĐẠT' if report['db_checks_passed'] else 'KHÔNG ĐẠT'}")
@@ -142,11 +168,14 @@ def main() -> None:
         f"XÁC MINH NEAR-DUPLICATE QUA MANIFEST                   : "
         f"{'ĐÃ ĐỐI CHIẾU & ĐẠT' if report['near_duplicate_verified_against_manifest'] else 'CHƯA ĐỐI CHIẾU (ngoài phạm vi DB-only)'}"
     )
+    if cp["checked"]:
+        print(f"ĐỐI CHIẾU 200D VỚI FEATURES.CSV                        : {'ĐẠT' if cp['passed'] else 'KHÔNG ĐẠT'}")
     if args.json_out is not None:
         print(f"Đã xuất báo cáo JSON tại: {args.json_out}")
 
     manifest_failed = mc["passed"] is False
-    if (not report["db_checks_passed"]) or manifest_failed:
+    csv_failed = cp["passed"] is False
+    if (not report["db_checks_passed"]) or manifest_failed or csv_failed:
         sys.exit(2)
 
 
