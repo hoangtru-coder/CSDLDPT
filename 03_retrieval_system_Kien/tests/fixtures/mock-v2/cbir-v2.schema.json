@@ -1,0 +1,1488 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Bird CBIR logical Contract v2 (provisional)",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/FeatureSpec"
+    },
+    {
+      "$ref": "#/$defs/FeatureRecord"
+    },
+    {
+      "$ref": "#/$defs/QueryFeatures"
+    },
+    {
+      "$ref": "#/$defs/GallerySnapshot"
+    },
+    {
+      "$ref": "#/$defs/SearchResult"
+    },
+    {
+      "$ref": "#/$defs/QueryTrace"
+    },
+    {
+      "$ref": "#/$defs/Problem"
+    },
+    {
+      "$ref": "#/$defs/Profiles"
+    }
+  ],
+  "$defs": {
+    "FeatureValue": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "state",
+            "values",
+            "reason"
+          ],
+          "properties": {
+            "state": {
+              "const": "OK"
+            },
+            "values": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 1
+            },
+            "reason": {
+              "type": "null"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "state",
+            "values",
+            "reason"
+          ],
+          "properties": {
+            "state": {
+              "enum": [
+                "MISSING",
+                "INVALID",
+                "UNSUPPORTED"
+              ]
+            },
+            "values": {
+              "type": "null"
+            },
+            "reason": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      ]
+    },
+    "GroupSpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "dimension",
+        "encoding",
+        "component_order",
+        "definition"
+      ],
+      "properties": {
+        "dimension": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "encoding": {
+          "enum": [
+            "histogram_counts",
+            "histogram_l1",
+            "hu_raw",
+            "hu_signed_log",
+            "glcm_raw"
+          ]
+        },
+        "component_order": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "definition": {
+          "type": "object"
+        }
+      }
+    },
+    "FeatureSpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "contract_version",
+        "feature_version",
+        "preprocessing",
+        "groups"
+      ],
+      "properties": {
+        "kind": {
+          "const": "FeatureSpec"
+        },
+        "contract_version": {
+          "const": 2
+        },
+        "feature_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "preprocessing": {
+          "type": "object"
+        },
+        "groups": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "hsv",
+            "lbp",
+            "hu",
+            "glcm"
+          ],
+          "properties": {
+            "hsv": {
+              "$ref": "#/$defs/hsvSpec"
+            },
+            "lbp": {
+              "$ref": "#/$defs/lbpSpec"
+            },
+            "hu": {
+              "$ref": "#/$defs/huSpec"
+            },
+            "glcm": {
+              "$ref": "#/$defs/glcmSpec"
+            }
+          }
+        }
+      }
+    },
+    "FeatureRecord": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "contract_version",
+        "feature_version",
+        "groups",
+        "metadata",
+        "image_id",
+        "species_label",
+        "image_uri",
+        "content_sha256"
+      ],
+      "properties": {
+        "kind": {
+          "const": "FeatureRecord"
+        },
+        "contract_version": {
+          "const": 2
+        },
+        "feature_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "groups": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "hsv",
+            "lbp",
+            "hu",
+            "glcm"
+          ],
+          "properties": {
+            "hsv": {
+              "$ref": "#/$defs/hsvValue"
+            },
+            "lbp": {
+              "$ref": "#/$defs/lbpValue"
+            },
+            "hu": {
+              "$ref": "#/$defs/huValue"
+            },
+            "glcm": {
+              "$ref": "#/$defs/glcmValue"
+            }
+          }
+        },
+        "metadata": {
+          "type": "object"
+        },
+        "image_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "species_label": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "image_uri": {
+          "type": "string",
+          "minLength": 1
+        },
+        "content_sha256": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "QueryFeatures": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "contract_version",
+        "feature_version",
+        "groups",
+        "metadata",
+        "query_id",
+        "source_image_id",
+        "image_uri",
+        "content_sha256",
+        "preprocessed_uri"
+      ],
+      "properties": {
+        "kind": {
+          "const": "QueryFeatures"
+        },
+        "contract_version": {
+          "const": 2
+        },
+        "feature_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "groups": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "hsv",
+            "lbp",
+            "hu",
+            "glcm"
+          ],
+          "properties": {
+            "hsv": {
+              "$ref": "#/$defs/hsvValue"
+            },
+            "lbp": {
+              "$ref": "#/$defs/lbpValue"
+            },
+            "hu": {
+              "$ref": "#/$defs/huValue"
+            },
+            "glcm": {
+              "$ref": "#/$defs/glcmValue"
+            }
+          }
+        },
+        "metadata": {
+          "type": "object"
+        },
+        "query_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_image_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "image_uri": {
+          "type": "string",
+          "minLength": 1
+        },
+        "content_sha256": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "preprocessed_uri": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "GallerySnapshot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "contract_version",
+        "snapshot_id",
+        "spec",
+        "records"
+      ],
+      "properties": {
+        "kind": {
+          "const": "GallerySnapshot"
+        },
+        "contract_version": {
+          "const": 2
+        },
+        "snapshot_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "spec": {
+          "$ref": "#/$defs/FeatureSpec"
+        },
+        "records": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FeatureRecord"
+          }
+        }
+      }
+    },
+    "RankedHit": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "rank",
+        "image_id",
+        "image_uri",
+        "score"
+      ],
+      "properties": {
+        "rank": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5
+        },
+        "image_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "image_uri": {
+          "type": "string",
+          "minLength": 1
+        },
+        "score": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      }
+    },
+    "GroupTerm": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "metric",
+        "tau",
+        "distance",
+        "score",
+        "raw_weight",
+        "normalized_weight",
+        "contribution",
+        "query_prepared",
+        "reference_prepared"
+      ],
+      "properties": {
+        "metric": {
+          "enum": [
+            "hist_l1",
+            "hist_l2",
+            "hist_cosine",
+            "hist_intersection",
+            "hist_chi_square",
+            "hist_hellinger",
+            "hu_l1",
+            "glcm_weighted_l1_range"
+          ]
+        },
+        "tau": {
+          "anyOf": [
+            {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "distance": {
+          "type": "number",
+          "minimum": 0
+        },
+        "score": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "raw_weight": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "normalized_weight": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "contribution": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "query_prepared": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 1
+        },
+        "reference_prepared": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 1
+        }
+      }
+    },
+    "CandidateTrace": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "rank",
+        "score",
+        "reference",
+        "group_terms"
+      ],
+      "properties": {
+        "rank": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5
+        },
+        "score": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "reference": {
+          "$ref": "#/$defs/FeatureRecord"
+        },
+        "group_terms": {
+          "type": "object",
+          "minProperties": 1,
+          "properties": {
+            "hsv": {
+              "$ref": "#/$defs/GroupTerm"
+            },
+            "lbp": {
+              "$ref": "#/$defs/GroupTerm"
+            },
+            "hu": {
+              "$ref": "#/$defs/GroupTerm"
+            },
+            "glcm": {
+              "$ref": "#/$defs/GLCMGroupTerm"
+            }
+          },
+          "additionalProperties": false
+        }
+      }
+    },
+    "QueryTrace": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "query",
+        "candidates",
+        "timings_ms"
+      ],
+      "properties": {
+        "kind": {
+          "const": "QueryTrace"
+        },
+        "query": {
+          "$ref": "#/$defs/QueryFeatures"
+        },
+        "candidates": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CandidateTrace"
+          },
+          "maxItems": 5
+        },
+        "timings_ms": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "prepare": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "snapshot": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "extract": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "compare_rank": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "trace": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "SearchResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "mode",
+        "contract_version",
+        "query_id",
+        "snapshot_id",
+        "feature_version",
+        "requested_profile",
+        "effective_profile",
+        "coverage_mode",
+        "degradation_reason",
+        "active_groups",
+        "status",
+        "counts",
+        "hits",
+        "query_latency_ms",
+        "trace"
+      ],
+      "properties": {
+        "kind": {
+          "const": "SearchResult"
+        },
+        "mode": {
+          "enum": [
+            "MOCK",
+            "REAL"
+          ]
+        },
+        "contract_version": {
+          "const": 2
+        },
+        "query_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "snapshot_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "feature_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "requested_profile": {
+          "enum": [
+            "B0_V2",
+            "FUSION4_GLCM_V2"
+          ]
+        },
+        "effective_profile": {
+          "enum": [
+            "B0_V2",
+            "FUSION4_GLCM_V2"
+          ]
+        },
+        "coverage_mode": {
+          "const": "REQUESTED"
+        },
+        "degradation_reason": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "active_groups": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "hsv",
+              "lbp",
+              "hu",
+              "glcm"
+            ]
+          },
+          "minItems": 1,
+          "maxItems": 4,
+          "uniqueItems": true
+        },
+        "status": {
+          "enum": [
+            "COMPLETE",
+            "INSUFFICIENT_CANDIDATES"
+          ]
+        },
+        "counts": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "scanned",
+            "scored",
+            "excluded"
+          ],
+          "properties": {
+            "scanned": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "scored": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "excluded": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "INVALID_RECORD": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "SELF_MATCH": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "VERSION_MISMATCH": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "ACTIVE_FEATURE_UNAVAILABLE": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "NUMERIC_ERROR": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          }
+        },
+        "hits": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RankedHit"
+          },
+          "maxItems": 5
+        },
+        "query_latency_ms": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "trace": {
+          "$ref": "#/$defs/QueryTrace"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "coverage_mode": {
+                "const": "REQUESTED"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "degradation_reason": {
+                "type": "null"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "degradation_reason": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "COMPLETE"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "hits": {
+                "minItems": 5
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "hits": {
+                "maxItems": 4
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "mode": {
+                "const": "REAL"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "query_latency_ms": {
+                "type": "number",
+                "minimum": 0
+              }
+            }
+          }
+        }
+      ]
+    },
+    "Problem": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "mode",
+        "contract_version",
+        "query_id",
+        "code",
+        "message",
+        "details"
+      ],
+      "properties": {
+        "kind": {
+          "const": "Problem"
+        },
+        "mode": {
+          "enum": [
+            "MOCK",
+            "REAL"
+          ]
+        },
+        "contract_version": {
+          "const": 2
+        },
+        "query_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "code": {
+          "enum": [
+            "INVALID_IMAGE",
+            "UNSUPPORTED_IMAGE",
+            "EXTRACTION_FAILED",
+            "INVALID_RECORD",
+            "REQUIRED_FEATURE_UNAVAILABLE",
+            "VERSION_MISMATCH",
+            "SNAPSHOT_INVALID",
+            "INTEGRATION_REQUIRED",
+            "REPOSITORY_UNAVAILABLE",
+            "INVALID_PROFILE",
+            "NUMERIC_ERROR",
+            "BUILD_TRACE_ERROR",
+            "EVAL_CONFIG_MISMATCH"
+          ]
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1
+        },
+        "details": {
+          "type": "object"
+        }
+      }
+    },
+    "GroupProfile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "group",
+        "metric",
+        "tau",
+        "weight"
+      ],
+      "properties": {
+        "group": {
+          "enum": [
+            "hsv",
+            "lbp",
+            "hu",
+            "glcm"
+          ]
+        },
+        "metric": {
+          "enum": [
+            "hist_l1",
+            "hist_l2",
+            "hist_cosine",
+            "hist_intersection",
+            "hist_chi_square",
+            "hist_hellinger",
+            "hu_l1",
+            "glcm_weighted_l1_range"
+          ]
+        },
+        "tau": {
+          "anyOf": [
+            {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "weight": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      }
+    },
+    "Profile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "profile_id",
+        "groups",
+        "fallback"
+      ],
+      "properties": {
+        "profile_id": {
+          "enum": [
+            "B0_V2",
+            "FUSION4_GLCM_V2"
+          ]
+        },
+        "groups": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/GroupProfile"
+          },
+          "minItems": 1,
+          "maxItems": 4
+        },
+        "fallback": {
+          "type": "null"
+        }
+      }
+    },
+    "Profiles": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "mode",
+        "contract_version",
+        "feature_version",
+        "profiles"
+      ],
+      "properties": {
+        "kind": {
+          "const": "Profiles"
+        },
+        "mode": {
+          "enum": [
+            "MOCK",
+            "REAL"
+          ]
+        },
+        "contract_version": {
+          "const": 2
+        },
+        "feature_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "profiles": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Profile"
+          },
+          "minItems": 1
+        }
+      }
+    },
+    "hsvValue": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "state",
+            "values",
+            "reason"
+          ],
+          "properties": {
+            "state": {
+              "const": "OK"
+            },
+            "values": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 128,
+              "maxItems": 128
+            },
+            "reason": {
+              "type": "null"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "state",
+            "values",
+            "reason"
+          ],
+          "properties": {
+            "state": {
+              "enum": [
+                "MISSING",
+                "INVALID",
+                "UNSUPPORTED"
+              ]
+            },
+            "values": {
+              "type": "null"
+            },
+            "reason": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      ]
+    },
+    "hsvSpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "dimension",
+        "encoding",
+        "component_order",
+        "definition"
+      ],
+      "properties": {
+        "dimension": {
+          "const": 128
+        },
+        "encoding": {
+          "const": "histogram_l1"
+        },
+        "component_order": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 128,
+          "uniqueItems": true,
+          "maxItems": 128
+        },
+        "definition": {
+          "type": "object"
+        }
+      }
+    },
+    "lbpValue": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "state",
+            "values",
+            "reason"
+          ],
+          "properties": {
+            "state": {
+              "const": "OK"
+            },
+            "values": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 59,
+              "maxItems": 59
+            },
+            "reason": {
+              "type": "null"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "state",
+            "values",
+            "reason"
+          ],
+          "properties": {
+            "state": {
+              "enum": [
+                "MISSING",
+                "INVALID",
+                "UNSUPPORTED"
+              ]
+            },
+            "values": {
+              "type": "null"
+            },
+            "reason": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      ]
+    },
+    "lbpSpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "dimension",
+        "encoding",
+        "component_order",
+        "definition"
+      ],
+      "properties": {
+        "dimension": {
+          "const": 59
+        },
+        "encoding": {
+          "const": "histogram_l1"
+        },
+        "component_order": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 59,
+          "uniqueItems": true,
+          "maxItems": 59
+        },
+        "definition": {
+          "type": "object"
+        }
+      }
+    },
+    "huValue": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "state",
+            "values",
+            "reason"
+          ],
+          "properties": {
+            "state": {
+              "const": "OK"
+            },
+            "values": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 7,
+              "maxItems": 7
+            },
+            "reason": {
+              "type": "null"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "state",
+            "values",
+            "reason"
+          ],
+          "properties": {
+            "state": {
+              "enum": [
+                "MISSING",
+                "INVALID",
+                "UNSUPPORTED"
+              ]
+            },
+            "values": {
+              "type": "null"
+            },
+            "reason": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      ]
+    },
+    "huSpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "dimension",
+        "encoding",
+        "component_order",
+        "definition"
+      ],
+      "properties": {
+        "dimension": {
+          "const": 7
+        },
+        "encoding": {
+          "const": "hu_signed_log"
+        },
+        "component_order": {
+          "const": [
+            "hu1",
+            "hu2",
+            "hu3",
+            "hu4",
+            "hu5",
+            "hu6",
+            "hu7"
+          ]
+        },
+        "definition": {
+          "type": "object"
+        }
+      }
+    },
+    "glcmValue": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "state",
+            "values",
+            "reason"
+          ],
+          "properties": {
+            "state": {
+              "const": "OK"
+            },
+            "values": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 6,
+              "maxItems": 6
+            },
+            "reason": {
+              "type": "null"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "state",
+            "values",
+            "reason"
+          ],
+          "properties": {
+            "state": {
+              "enum": [
+                "MISSING",
+                "INVALID",
+                "UNSUPPORTED"
+              ]
+            },
+            "values": {
+              "type": "null"
+            },
+            "reason": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      ]
+    },
+    "glcmSpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "dimension",
+        "encoding",
+        "component_order",
+        "definition"
+      ],
+      "properties": {
+        "dimension": {
+          "const": 6
+        },
+        "encoding": {
+          "const": "glcm_raw"
+        },
+        "component_order": {
+          "const": [
+            "contrast",
+            "dissimilarity",
+            "homogeneity",
+            "asm",
+            "energy",
+            "correlation"
+          ]
+        },
+        "definition": {
+          "type": "object",
+          "required": [
+            "normalization"
+          ],
+          "properties": {
+            "normalization": {
+              "const": {
+                "normalizer": "theoretical_range_v1",
+                "bounds": [
+                  [
+                    0,
+                    961
+                  ],
+                  [
+                    0,
+                    31
+                  ],
+                  [
+                    0.0010395010395010396,
+                    1
+                  ],
+                  [
+                    0.0009765625,
+                    1
+                  ],
+                  [
+                    0.03125,
+                    1
+                  ],
+                  [
+                    -1,
+                    1
+                  ]
+                ],
+                "weights": [
+                  1,
+                  1,
+                  1,
+                  0.5,
+                  0.5,
+                  1
+                ],
+                "absolute_tolerance": 1e-06,
+                "levels": 32
+              }
+            }
+          }
+        }
+      }
+    },
+    "GLCMGroupTerm": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "metric",
+        "tau",
+        "distance",
+        "score",
+        "raw_weight",
+        "normalized_weight",
+        "contribution",
+        "query_prepared",
+        "reference_prepared",
+        "normalization"
+      ],
+      "properties": {
+        "metric": {
+          "const": "glcm_weighted_l1_range"
+        },
+        "tau": {
+          "type": "null"
+        },
+        "distance": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "score": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "raw_weight": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "normalized_weight": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "contribution": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "query_prepared": {
+          "type": "array",
+          "minItems": 6,
+          "maxItems": 6,
+          "items": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          }
+        },
+        "reference_prepared": {
+          "type": "array",
+          "minItems": 6,
+          "maxItems": 6,
+          "items": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          }
+        },
+        "normalization": {
+          "const": {
+            "normalizer": "theoretical_range_v1",
+            "bounds": [
+              [
+                0,
+                961
+              ],
+              [
+                0,
+                31
+              ],
+              [
+                0.0010395010395010396,
+                1
+              ],
+              [
+                0.0009765625,
+                1
+              ],
+              [
+                0.03125,
+                1
+              ],
+              [
+                -1,
+                1
+              ]
+            ],
+            "weights": [
+              1,
+              1,
+              1,
+              0.5,
+              0.5,
+              1
+            ],
+            "absolute_tolerance": 1e-06,
+            "levels": 32
+          }
+        }
+      }
+    }
+  }
+}

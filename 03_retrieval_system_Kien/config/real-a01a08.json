@@ -1,0 +1,16 @@
+{
+  "handoff": "../../Bird_CBIR_integration",
+  "media_root": "../data/media",
+  "profiles": "profiles.a01a08.json",
+  "profiles_sha256": "07993f9cc2a21870ba311499382baf862f70e38d857d2a80e026ff0bf19486c8",
+  "lock_sha256": "d329afbdce11dd644416258de666c6baaa4f53a0af30110eef71ceaa6e6ba2c3",
+  "source_sha256": {
+    "integration/src/feature_adapter.py": "a64d73dfe674b903c44d0977f830aa472fd83980e15a96b35fcbc46a909684ff",
+    "audit/upstream/minh/src/feature_pipeline.py": "ad22ed8b46c9ac3a3f3071e22e4613709052d0429b0f91131d6ed626c17c85a5",
+    "audit/upstream/minh/src/hsv_feature.py": "052d01b9da44c40378792fc9b0f3fe7e51285a6385f3e0e5e1682f6973ee213e",
+    "audit/upstream/minh/src/lbp_feature.py": "6989b7b81c9fabb0f9a9dc6255ce2c4e52d8d5d7517f9507d73af4ab6c229d0a",
+    "audit/upstream/minh/src/hu_feature.py": "2727b73d877ec4550b81ba07adf85f96e47e0966dd7d3ee332c7aae284648af4",
+    "audit/upstream/minh/src/glcm_feature.py": "c216086c87650bc7947f6fb5d610018ab3c5108a601a9d18de21fc3bfa53beac",
+    "audit/upstream/minh/src/mask_utils.py": "468fd4479f3294e30f6bb1741de27848b7e5fee21dc31658060a11f5a2c9683e"
+  }
+}

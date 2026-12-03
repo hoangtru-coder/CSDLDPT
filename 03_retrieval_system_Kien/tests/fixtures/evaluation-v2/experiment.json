@@ -1,0 +1,19 @@
+{
+  "mode": "MOCK",
+  "dataset": "SYNTHETIC",
+  "k": 5,
+  "contract_version": 2,
+  "profiles": [
+    "B0_V2",
+    "FUSION4_GLCM_V2"
+  ],
+  "snapshot_id": "synthetic-eval-glcm-v2",
+  "sha256": {
+    "profile_config": "56a6433ce34701515e585d2ef23e77b0b6e3a369ce8383ad4a8f314b006333ff",
+    "gallery": "dce38ee5eeb7781b6145fe4a5fb6230e97502276b5740662f094141821ad3b88",
+    "feature_spec": "20e16aff96879e1c6b6f54ae99b587124e899c7258fa8ab033c09c047091982d",
+    "response_template": "bc81dc3637b1eb2c472c24187ff648848ae83346cf57fc6eedaae198996f24c5",
+    "queries": "551f7d8b0c86a69e6b3e11794d5fe45d42821e1b448c1aa1434828fa561c91c9",
+    "judgments": "ab80ba1c603b404a07df033d14d3a751742c519112a7b003dc56bbd6d5921a69"
+  }
+}

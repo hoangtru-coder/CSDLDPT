@@ -1,0 +1,174 @@
+{
+  "kind": "ExtractorFeatureSpec",
+  "contract_version": 2,
+  "approval_status": "PENDING",
+  "feature_version": "p2-p1-5b1bdfd-candidate-v2",
+  "source_base_commit": "0ffb923d6342972312d6447b06227fd4e94c302a",
+  "candidate_commit": null,
+  "sqlite_commit": "5b1bdfd26c560e83f2a1daeb1acbafcec4e46cc9",
+  "sqlite_sha256": "89e8ddc0fa9fb865e07305b6296472b8b7197325caf16916d8806797c737f87d",
+  "decode": {
+    "formats": [
+      "JPEG",
+      "PNG"
+    ],
+    "max_bytes": 10485760,
+    "max_pixels": 20000000,
+    "color": "OpenCV IMREAD_COLOR, uint8 BGR, alpha discarded",
+    "exif": "OpenCV applies supported orientation on original bytes; same decode in gallery/query; approval pending"
+  },
+  "preprocessing": {
+    "resize": "none (gallery source 320x240)",
+    "crop": "outer strips with gray mean <= 2.5; keep original if crop side < 16",
+    "roi_order": [
+      "top",
+      "bottom_exclusive",
+      "left",
+      "right_exclusive"
+    ],
+    "minimum_roi_side": 3,
+    "mask": "Lab border median and center prior, Gaussian/Otsu, close/open, best connected component. Ellipse if foreground ratio < .08 or > .95, centered with axes floor(.40*width/height).",
+    "ellipse": "Compute and flag in candidate to measure SQLite parity. REAL use/exclusion pending approval.",
+    "mask_hash": "C-order ROI uint8 0/1"
+  },
+  "dtype": "float32",
+  "sqlite_dtype": "<f4",
+  "histogram_sum_atol": 1e-06,
+  "groups": {
+    "hsv": {
+      "dimension": 128,
+      "encoding": "histogram_l1",
+      "order": "H-S-V, V fastest",
+      "bins": [
+        8,
+        4,
+        4
+      ],
+      "ranges": [
+        [
+          0,
+          180
+        ],
+        [
+          0,
+          256
+        ],
+        [
+          0,
+          256
+        ]
+      ],
+      "mask_min_fraction": 0.05
+    },
+    "lbp": {
+      "dimension": 59,
+      "encoding": "histogram_l1",
+      "order": "58 ascending uniform codes then nonuniform",
+      "neighbors": "P=8 R=1 3x3 NW clockwise, >= center, valid masked centers, 1px border removed"
+    },
+    "hu": {
+      "dimension": 7,
+      "encoding": "hu_signed_log",
+      "order": [
+        "hu1",
+        "hu2",
+        "hu3",
+        "hu4",
+        "hu5",
+        "hu6",
+        "hu7"
+      ],
+      "binary_mask": [
+        0,
+        255
+      ],
+      "binaryImage": false,
+      "epsilon": 1e-30,
+      "transform": "sign(h)*log10(abs(h)+epsilon)"
+    },
+    "glcm": {
+      "dimension": 6,
+      "encoding": "glcm_raw",
+      "order": [
+        "Contrast",
+        "Dissimilarity",
+        "Homogeneity",
+        "ASM",
+        "Energy",
+        "Correlation"
+      ],
+      "levels": 32,
+      "distances": [
+        1,
+        2,
+        3
+      ],
+      "angles": [
+        0,
+        45,
+        90,
+        135
+      ],
+      "offsets_per_distance": [
+        "(0,d)",
+        "(-d,d)",
+        "(d,0)",
+        "(d,d)"
+      ],
+      "precision": "Mean of valid symmetric probability matrices' statistics, then float32 without decimal rounding",
+      "fallback": "Use only masked pairs, skip offset with no masked pairs, fail if none. Gap policy for query pending.",
+      "correlation_denominator_epsilon": 1e-12,
+      "bounds": [
+        [
+          0,
+          961
+        ],
+        [
+          0,
+          31
+        ],
+        [
+          0.0010395010395010396,
+          1
+        ],
+        [
+          0.0009765625,
+          1
+        ],
+        [
+          0.03125,
+          1
+        ],
+        [
+          -1,
+          1
+        ]
+      ],
+      "range_atol": 1e-06
+    }
+  },
+  "parity": {
+    "atol": 1e-06,
+    "rtol": 1e-05,
+    "within_pipeline": "exact including provenance and float32 vectors"
+  },
+  "errors": [
+    "DECODE_FAILED",
+    "UNSUPPORTED_IMAGE",
+    "INPUT_BYTES_LIMIT",
+    "INPUT_PIXELS_LIMIT",
+    "IMAGE_TOO_SMALL",
+    "MASK_FAILED",
+    "MASK_EMPTY",
+    "LBP_NO_MASK_CENTER",
+    "FEATURE_INVALID",
+    "READ_FAILED",
+    "IMAGE_HASH_MISMATCH",
+    "MANIFEST_MISMATCH"
+  ],
+  "runtime": {
+    "python": "3.13.9",
+    "platform": "Windows x64",
+    "lock": "requirements-lock.txt"
+  }
+}

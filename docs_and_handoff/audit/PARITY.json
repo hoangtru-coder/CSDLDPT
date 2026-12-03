@@ -1,0 +1,372 @@
+{
+  "rows": 1000,
+  "db_sha256": "33346c12689e464dcc38664ab30837274bcd5a8f016bf37e9b6d53c61eb9149d",
+  "source_csv_sha256": "82895c4d371369800155b292cb6a84b1b6592541c4e1fa0c4a6a6d955404f2bc",
+  "csv_sha256": "82895c4d371369800155b292cb6a84b1b6592541c4e1fa0c4a6a6d955404f2bc",
+  "csv_roundtrip_exact": true,
+  "python": "3.13.9 (tags/v3.13.9:8183fa5, Oct 14 2025, 14:09:13) [MSC v.1944 64 bit (AMD64)]",
+  "opencv": "4.13.0",
+  "numpy": "2.3.3",
+  "preprocessing": [
+    {
+      "image": "bird_0001_Red_winged_Blackbird.jpg",
+      "species": "Red winged Blackbird",
+      "roi_equal": true,
+      "mask_equal": true,
+      "foreground": 0.23591145833333332
+    },
+    {
+      "image": "bird_0002_Rusty_Blackbird.jpg",
+      "species": "Rusty Blackbird",
+      "roi_equal": true,
+      "mask_equal": true,
+      "foreground": 0.2523828125
+    },
+    {
+      "image": "bird_0003_Yellow_headed_Blackbird.jpg",
+      "species": "Yellow headed Blackbird",
+      "roi_equal": true,
+      "mask_equal": true,
+      "foreground": 0.2827734375
+    },
+    {
+      "image": "bird_0004_Bobolink.jpg",
+      "species": "Bobolink",
+      "roi_equal": true,
+      "mask_equal": true,
+      "foreground": 0.18752604166666667
+    },
+    {
+      "image": "bird_0005_Indigo_Bunting.jpg",
+      "species": "Indigo Bunting",
+      "roi_equal": true,
+      "mask_equal": true,
+      "foreground": 0.3590625
+    },
+    {
+      "image": "bird_0006_Lazuli_Bunting.jpg",
+      "species": "Lazuli Bunting",
+      "roi_equal": true,
+      "mask_equal": true,
+      "foreground": 0.31908854166666667
+    },
+    {
+      "image": "bird_0007_Painted_Bunting.jpg",
+      "species": "Painted Bunting",
+      "roi_equal": true,
+      "mask_equal": true,
+      "foreground": 0.14057291666666666
+    },
+    {
+      "image": "bird_0008_Spotted_Catbird.jpg",
+      "species": "Spotted Catbird",
+      "roi_equal": true,
+      "mask_equal": true,
+      "foreground": 0.33708333333333335
+    },
+    {
+      "image": "bird_0009_Gray_Catbird.jpg",
+      "species": "Gray Catbird",
+      "roi_equal": true,
+      "mask_equal": true,
+      "foreground": 0.3491015625
+    },
+    {
+      "image": "bird_0010_Eastern_Towhee.jpg",
+      "species": "Eastern Towhee",
+      "roi_equal": true,
+      "mask_equal": true,
+      "foreground": 0.31850260416666665
+    },
+    {
+      "image": "bird_0011_Bronzed_Cowbird.jpg",
+      "species": "Bronzed Cowbird",
+      "roi_equal": true,
+      "mask_equal": true,
+      "foreground": 0.22444010416666665
+    },
+    {
+      "image": "bird_0012_Shiny_Cowbird.jpg",
+      "species": "Shiny Cowbird",
+      "roi_equal": true,
+      "mask_equal": true,
+      "foreground": 0.18736979166666667
+    },
+    {
+      "image": "bird_0013_American_Crow.jpg",
+      "species": "American Crow",
+      "roi_equal": true,
+      "mask_equal": true,
+      "foreground": 0.2831119791666667
+    },
+    {
+      "image": "bird_0014_Purple_Finch.jpg",
+      "species": "Purple Finch",
+      "roi_equal": true,
+      "mask_equal": true,
+      "foreground": 0.3364713541666667
+    },
+    {
+      "image": "bird_0015_Acadian_Flycatcher.jpg",
+      "species": "Acadian Flycatcher",
+      "roi_equal": true,
+      "mask_equal": true,
+      "foreground": 0.0953515625
+    },
+    {
+      "image": "bird_0016_Great_Crested_Flycatcher.jpg",
+      "species": "Great Crested Flycatcher",
+      "roi_equal": true,
+      "mask_equal": true,
+      "foreground": 0.2158984375
+    },
+    {
+      "image": "bird_0017_Vermilion_Flycatcher.jpg",
+      "species": "Vermilion Flycatcher",
+      "roi_equal": true,
+      "mask_equal": true,
+      "foreground": 0.2709375
+    },
+    {
+      "image": "bird_0018_Yellow_bellied_Flycatcher.jpg",
+      "species": "Yellow bellied Flycatcher",
+      "roi_equal": true,
+      "mask_equal": true,
+      "foreground": 0.5070442708333334
+    },
+    {
+      "image": "bird_0019_Blue_Grosbeak.jpg",
+      "species": "Blue Grosbeak",
+      "roi_equal": true,
+      "mask_equal": true,
+      "foreground": 0.215546875
+    },
+    {
+      "image": "bird_0020_Evening_Grosbeak.jpg",
+      "species": "Evening Grosbeak",
+      "roi_equal": true,
+      "mask_equal": true,
+      "foreground": 0.3627213541666667
+    },
+    {
+      "image": "bird_0021_Blue_Jay.jpg",
+      "species": "Blue Jay",
+      "roi_equal": true,
+      "mask_equal": true,
+      "foreground": 0.46329427083333335
+    },
+    {
+      "image": "bird_0022_Florida_Jay.jpg",
+      "species": "Florida Jay",
+      "roi_equal": true,
+      "mask_equal": true,
+      "foreground": 0.19997395833333334
+    },
+    {
+      "image": "bird_0023_Dark_eyed_Junco.jpg",
+      "species": "Dark eyed Junco",
+      "roi_equal": true,
+      "mask_equal": true,
+      "foreground": 0.353046875
+    },
+    {
+      "image": "bird_0024_Tropical_Kingbird.jpg",
+      "species": "Tropical Kingbird",
+      "roi_equal": true,
+      "mask_equal": true,
+      "foreground": 0.2734244791666667
+    },
+    {
+      "image": "bird_0025_Horned_Lark.jpg",
+      "species": "Horned Lark",
+      "roi_equal": true,
+      "mask_equal": true,
+      "foreground": 0.25078125
+    },
+    {
+      "image": "bird_0026_Western_Meadowlark.jpg",
+      "species": "Western Meadowlark",
+      "roi_equal": true,
+      "mask_equal": true,
+      "foreground": 0.29015625
+    },
+    {
+      "image": "bird_0027_Mockingbird.jpg",
+      "species": "Mockingbird",
+      "roi_equal": true,
+      "mask_equal": true,
+      "foreground": 0.5070442708333334
+    },
+    {
+      "image": "bird_0028_Clark_Nutcracker.jpg",
+      "species": "Clark Nutcracker",
+      "roi_equal": true,
+      "mask_equal": true,
+      "foreground": 0.4229557291666667
+    },
+    {
+      "image": "bird_0029_White_breasted_Nuthatch.jpg",
+      "species": "White breasted Nuthatch",
+      "roi_equal": true,
+      "mask_equal": true,
+      "foreground": 0.37462239583333334
+    },
+    {
+      "image": "bird_0030_Hooded_Oriole.jpg",
+      "species": "Hooded Oriole",
+      "roi_equal": true,
+      "mask_equal": true,
+      "foreground": 0.3485286458333333
+    }
+  ],
+  "groups": {
+    "hsv": {
+      "dim": 128,
+      "finite": true,
+      "pipeline_db": {
+        "max": 0.0,
+        "mean_abs": 0.0,
+        "rmse": 0.0,
+        "exact_rows": 1000,
+        "worst_row": 0
+      },
+      "old_csv_db": {
+        "max": 0.0,
+        "mean_abs": 0.0,
+        "rmse": 0.0,
+        "exact_rows": 1000,
+        "worst_row": 0
+      },
+      "minh_tru": {
+        "max": 0.0,
+        "mean_abs": 0.0,
+        "rmse": 0.0,
+        "exact_rows": 1000,
+        "worst_row": 0
+      },
+      "tru_db": {
+        "max": 0.0,
+        "mean_abs": 0.0,
+        "rmse": 0.0,
+        "exact_rows": 1000,
+        "worst_row": 0
+      },
+      "min": 0.0,
+      "max": 0.8558851480484009,
+      "mean": 0.0078125,
+      "std": 0.02922496758401394,
+      "zero_rows": 0
+    },
+    "lbp": {
+      "dim": 59,
+      "finite": true,
+      "pipeline_db": {
+        "max": 0.0,
+        "mean_abs": 0.0,
+        "rmse": 0.0,
+        "exact_rows": 1000,
+        "worst_row": 0
+      },
+      "old_csv_db": {
+        "max": 0.0,
+        "mean_abs": 0.0,
+        "rmse": 0.0,
+        "exact_rows": 1000,
+        "worst_row": 0
+      },
+      "minh_tru": {
+        "max": 0.0,
+        "mean_abs": 0.0,
+        "rmse": 0.0,
+        "exact_rows": 1000,
+        "worst_row": 0
+      },
+      "tru_db": {
+        "max": 0.0,
+        "mean_abs": 0.0,
+        "rmse": 0.0,
+        "exact_rows": 1000,
+        "worst_row": 0
+      },
+      "min": 0.00027054446400143206,
+      "max": 0.7223537564277649,
+      "mean": 0.016949152573943138,
+      "std": 0.031273480504751205,
+      "zero_rows": 0
+    },
+    "hu_moments": {
+      "dim": 7,
+      "finite": true,
+      "pipeline_db": {
+        "max": 0.0,
+        "mean_abs": 0.0,
+        "rmse": 0.0,
+        "exact_rows": 1000,
+        "worst_row": 0
+      },
+      "old_csv_db": {
+        "max": 0.0,
+        "mean_abs": 0.0,
+        "rmse": 0.0,
+        "exact_rows": 1000,
+        "worst_row": 0
+      },
+      "minh_tru": {
+        "max": 0.0,
+        "mean_abs": 0.0,
+        "rmse": 0.0,
+        "exact_rows": 1000,
+        "worst_row": 0
+      },
+      "tru_db": {
+        "max": 0.0,
+        "mean_abs": 0.0,
+        "rmse": 0.0,
+        "exact_rows": 1000,
+        "worst_row": 0
+      },
+      "min": -26.855213165283203,
+      "max": 23.318056106567383,
+      "mean": 1.584928035736084,
+      "std": 4.5494866371154785,
+      "zero_rows": 0
+    },
+    "glcm": {
+      "dim": 6,
+      "finite": true,
+      "pipeline_db": {
+        "max": 0.0,
+        "mean_abs": 0.0,
+        "rmse": 0.0,
+        "exact_rows": 1000,
+        "worst_row": 0
+      },
+      "old_csv_db": {
+        "max": 0.0,
+        "mean_abs": 0.0,
+        "rmse": 0.0,
+        "exact_rows": 1000,
+        "worst_row": 0
+      },
+      "minh_tru": {
+        "max": 0.0,
+        "mean_abs": 0.0,
+        "rmse": 0.0,
+        "exact_rows": 1000,
+        "worst_row": 0
+      },
+      "tru_db": {
+        "max": 0.0,
+        "mean_abs": 0.0,
+        "rmse": 0.0,
+        "exact_rows": 1000,
+        "worst_row": 0
+      },
+      "min": 0.0013880374608561397,
+      "max": 121.3297348022461,
+      "mean": 3.556521415710449,
+      "std": 8.211114883422852,
+      "zero_rows": 0
+    }
+  }
+}

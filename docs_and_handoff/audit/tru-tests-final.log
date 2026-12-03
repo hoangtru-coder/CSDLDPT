@@ -1,0 +1,15 @@
+test_01_schema_tables_and_views_created (test_database.TestBirdDatabase.test_01_schema_tables_and_views_created) ... ok
+test_02_insert_and_retrieve_exact_roundtrip (test_database.TestBirdDatabase.test_02_insert_and_retrieve_exact_roundtrip) ... ok
+test_03_unique_constraint_and_overwrite (test_database.TestBirdDatabase.test_03_unique_constraint_and_overwrite) ... ok
+test_04_delete_cascade_and_update_features (test_database.TestBirdDatabase.test_04_delete_cascade_and_update_features) ... ok
+test_05_batch_query_filter_and_feature_matrices (test_database.TestBirdDatabase.test_05_batch_query_filter_and_feature_matrices) ... ok
+test_06_glcm_mathematical_properties (test_database.TestBirdDatabase.test_06_glcm_mathematical_properties) ... ok
+test_07_readonly_and_unverified_provenance_rejection (test_database.TestBirdDatabase.test_07_readonly_and_unverified_provenance_rejection) ... ok
+test_08_feature_spec_edge_cases_lbp_and_hu (test_database.TestBirdDatabase.test_08_feature_spec_edge_cases_lbp_and_hu) ... ok
+test_09_extract_real_image_and_store (test_database.TestBirdDatabase.test_09_extract_real_image_and_store) ... ok
+test_populated_birds_integrity (test_database.TestPopulatedBirdsDatabase.test_populated_birds_integrity) ... ok
+
+----------------------------------------------------------------------
+Ran 10 tests in 1.321s
+
+OK

@@ -1,0 +1,18 @@
+{
+  "weights": {
+    "hsv": 0.3,
+    "lbp": 0.1,
+    "hu_moments": 0.1,
+    "glcm": 0.5
+  },
+  "validation_queries": 178,
+  "candidates": 85,
+  "selection": "maximum validation mAP@5, then P@5, distance to equal weights, lexicographic",
+  "mAP_at_5": 0.02921972534332085,
+  "P_at_5": 0.0359550561797753,
+  "validation_manifest_sha256": "e2600425ce4fc6ee04b38d0622ef13be3cfc4c881a8f95d2e883861d06b506e8",
+  "split_sha256": "bc11a9934c020fee5dc9a61202644d90c5c48c5360bcdf5fa8f51949550725e8",
+  "weight_search_sha256": "4fca3bf40817f838128e3e9c513bdccfe59111209f8b31fa836b35bf311985a4",
+  "upstream_lock_sha256": "d329afbdce11dd644416258de666c6baaa4f53a0af30110eef71ceaa6e6ba2c3",
+  "test_queries_sha256": "8baacab8bd73698a0f3449954d7b31abdaa89f215526b78b04c36ffaa1776dfc"
+}

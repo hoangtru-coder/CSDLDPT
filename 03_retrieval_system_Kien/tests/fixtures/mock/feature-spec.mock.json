@@ -1,0 +1,61 @@
+{
+  "kind": "FeatureSpec",
+  "contract_version": 1,
+  "feature_version": "mock-v1",
+  "preprocessing": {
+    "fixture": true,
+    "description": "MOCK. Vectors are authored independently of the illustrations."
+  },
+  "groups": {
+    "hsv": {
+      "dimension": 2,
+      "encoding": "histogram_l1",
+      "component_order": [
+        "hsv_demo_bin_0",
+        "hsv_demo_bin_1"
+      ],
+      "definition": {
+        "fixture": true
+      }
+    },
+    "lbp": {
+      "dimension": 2,
+      "encoding": "histogram_l1",
+      "component_order": [
+        "lbp_demo_bin_0",
+        "lbp_demo_bin_1"
+      ],
+      "definition": {
+        "fixture": true
+      }
+    },
+    "hu": {
+      "dimension": 7,
+      "encoding": "hu_signed_log",
+      "component_order": [
+        "hu1",
+        "hu2",
+        "hu3",
+        "hu4",
+        "hu5",
+        "hu6",
+        "hu7"
+      ],
+      "definition": {
+        "fixture": true,
+        "log_applied_by_fixture": true
+      }
+    },
+    "morphology": {
+      "dimension": 1,
+      "encoding": "ratios",
+      "component_order": [
+        "beak_to_head"
+      ],
+      "definition": {
+        "fixture": true,
+        "unit": "px"
+      }
+    }
+  }
+}

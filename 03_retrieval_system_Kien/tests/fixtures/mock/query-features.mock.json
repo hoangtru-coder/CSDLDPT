@@ -1,0 +1,60 @@
+{
+  "kind": "QueryFeatures",
+  "contract_version": 1,
+  "feature_version": "mock-v1",
+  "query_id": "mock-q1",
+  "source_image_id": null,
+  "image_uri": "mock://media/query.png",
+  "preprocessed_uri": "mock://media/query-roi.png",
+  "content_sha256": "c43c4929579a4814144e5ca5003df521391c417d1f5edcb4d4314138812bcb5a",
+  "groups": {
+    "hsv": {
+      "state": "OK",
+      "values": [
+        0.75,
+        0.25
+      ],
+      "reason": null
+    },
+    "lbp": {
+      "state": "OK",
+      "values": [
+        0.5,
+        0.5
+      ],
+      "reason": null
+    },
+    "hu": {
+      "state": "OK",
+      "values": [
+        0,
+        -1,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "reason": null
+    },
+    "morphology": {
+      "state": "OK",
+      "values": [
+        0.5
+      ],
+      "reason": null
+    }
+  },
+  "metadata": {
+    "illustrative": true,
+    "morphology": {
+      "beak_length": 10,
+      "head_length": 20,
+      "unit": "px",
+      "coordinate_space": "mock illustration"
+    },
+    "preprocessed": {
+      "illustrative": true
+    }
+  }
+}

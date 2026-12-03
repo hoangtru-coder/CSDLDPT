@@ -1,0 +1,81 @@
+{
+  "kind": "Profiles",
+  "contract_version": 1,
+  "mode": "MOCK",
+  "feature_version": "mock-v1",
+  "profiles": [
+    {
+      "profile_id": "B0",
+      "groups": [
+        {
+          "group": "hsv",
+          "metric": "hist_l1",
+          "tau": null,
+          "weight": 1
+        }
+      ],
+      "fallback": null
+    },
+    {
+      "profile_id": "FUSION4",
+      "groups": [
+        {
+          "group": "hsv",
+          "metric": "hist_l1",
+          "tau": null,
+          "weight": 1
+        },
+        {
+          "group": "lbp",
+          "metric": "hist_l1",
+          "tau": null,
+          "weight": 1
+        },
+        {
+          "group": "hu",
+          "metric": "hu_l1",
+          "tau": 1,
+          "weight": 1
+        },
+        {
+          "group": "morphology",
+          "metric": "ratio_abs",
+          "tau": 0.25,
+          "weight": 1
+        }
+      ],
+      "fallback": {
+        "when_group": "morphology",
+        "states": [
+          "MISSING",
+          "UNSUPPORTED"
+        ],
+        "profile_id": "FUSION3"
+      }
+    },
+    {
+      "profile_id": "FUSION3",
+      "groups": [
+        {
+          "group": "hsv",
+          "metric": "hist_l1",
+          "tau": null,
+          "weight": 1
+        },
+        {
+          "group": "lbp",
+          "metric": "hist_l1",
+          "tau": null,
+          "weight": 1
+        },
+        {
+          "group": "hu",
+          "metric": "hu_l1",
+          "tau": 1,
+          "weight": 1
+        }
+      ],
+      "fallback": null
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "mode": "MOCK",
+  "dataset": "SYNTHETIC",
+  "k": 5,
+  "snapshot_id": "synthetic-eval-ms06-v1",
+  "profiles": [
+    "B0",
+    "FUSION4",
+    "FUSION3"
+  ],
+  "missing_morphology_ids": [
+    "bird-D",
+    "bird-E",
+    "bird-F"
+  ],
+  "sha256": {
+    "profile_config": "56e63420b9e1f3ea6e578397fed2c51d6926a174ebcff3d3c3c23c323e81b8ce",
+    "gallery": "0d12bcd67bb0588bf049b53aad828fb93a99f4780d6185012029094565831d5e",
+    "feature_spec": "5864a81dc4a0a2248d6c1625a2c4882cd230b4e4a20e42beff28e003f7fe4fd4",
+    "response_template": "5977caa847105004c5ade9114cccbcd29812fd91fd358a048a116be1089ab1b8",
+    "queries": "cdaba2bbd5fef136cd094c87b8332cc14a9c390ae7c5420d2437d4176fbe078c",
+    "judgments": "f48afcb289e50af53d2e327fff78934d2e4ea4af24cbf2b0564d954212da2f93"
+  }
+}

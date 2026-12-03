@@ -1,0 +1,12 @@
+.venv/
+venv/
+__pycache__/
+*.pyc
+.idea/
+.vscode/
+
+# Dataset ảnh gốc
+dataset/
+
+# File tạm
+*.tmp

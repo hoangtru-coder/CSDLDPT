@@ -1,0 +1,39 @@
+{
+  "kind": "validated upstream artifact lock",
+  "created_utc": "2026-12-02T06:11:56.545052+00:00",
+  "upstream": {
+    "minh": {
+      "url": "https://github.com/MinhNVT61/BirdFeatureExtraction.git",
+      "branch": "main",
+      "sha": "6317ba470955447b3fbae7188070057fcf7e53f5",
+      "origin_main": "6317ba470955447b3fbae7188070057fcf7e53f5",
+      "status": "",
+      "clone_reflog": "6317ba4 HEAD@{2026-12-02 13:07:58 +0700}: clone: from https://github.com/MinhNVT61/BirdFeatureExtraction.git"
+    },
+    "tru": {
+      "url": "https://github.com/hoangtru-coder/CSDLDPT.git",
+      "branch": "main",
+      "sha": "f9f3d0d9e964fc8f4fe44a0e59395de5839c998e",
+      "origin_main": "f9f3d0d9e964fc8f4fe44a0e59395de5839c998e",
+      "status": "",
+      "clone_reflog": "f9f3d0d HEAD@{2026-12-02 13:07:55 +0700}: clone: from https://github.com/hoangtru-coder/CSDLDPT.git"
+    }
+  },
+  "version": "upstream-6317ba4-f9f3d0d",
+  "dataset": "Filtered_Perched_Birds_Final_1000",
+  "validation_report": "audit/PARITY.json",
+  "runtime": {
+    "python": "3.13.9 (tags/v3.13.9:8183fa5, Oct 14 2025, 14:09:13) [MSC v.1944 64 bit (AMD64)]",
+    "opencv": "4.13.0",
+    "numpy": "2.3.3"
+  },
+  "sha256": {
+    "FeatureSpec.json": "eb37c55de280466b9dbc77e1ab958d849de839ba2080ff50abbafc0f75293328",
+    "FeatureSpec.md": "7c91d28495152de959c76409da07d753a041a71c34ee35ccb386a08bd2b61dd4",
+    "data\\bird_database_candidate.db": "33346c12689e464dcc38664ab30837274bcd5a8f016bf37e9b6d53c61eb9149d",
+    "data\\excluded_duplicates.csv": "1e6cb94231a192e22051bf29020bcd5adc30090c7bf0522c66c2c447cd65cab7",
+    "data\\gallery_manifest.csv": "e002cd8cc8f438fe419db1d8f41dd97fe83da5b601db84a09a7f36474064fe57",
+    "artifacts\\features_final.csv": "82895c4d371369800155b292cb6a84b1b6592541c4e1fa0c4a6a6d955404f2bc"
+  },
+  "source_csv_sha256": "82895c4d371369800155b292cb6a84b1b6592541c4e1fa0c4a6a6d955404f2bc"
+}

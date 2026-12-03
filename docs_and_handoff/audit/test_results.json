@@ -1,0 +1,1 @@
+{"upstream_database":{"passed":10,"failed":0,"skipped":0,"log":"tru-tests-final.log"},"integration":{"passed":2,"failed":0,"skipped":0,"log":"contract-tests.log"},"gallery_parity":{"images":1000,"groups":4,"max_abs_diff":0},"preprocessing":{"images":30,"distinct_species":30,"matching_masks":30}}

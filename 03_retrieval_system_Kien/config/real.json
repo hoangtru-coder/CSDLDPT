@@ -1,0 +1,8 @@
+{
+  "profiles": "profiles.real.proposed.json",
+  "media_root": "../data/media",
+  "sqlite": "../data/bird_database.db",
+  "candidate": "../extractor",
+  "extraction_manifest": "../data/extraction_manifest.json",
+  "receipt": "approval.json"
+}

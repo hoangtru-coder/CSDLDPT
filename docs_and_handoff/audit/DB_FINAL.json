@@ -1,0 +1,108 @@
+{
+  "db_path": "Bird_CBIR_integration\\integration\\data\\bird_database_candidate.db",
+  "db_size_bytes": 4239360,
+  "db_size_kb": 4140.0,
+  "opened_read_only": true,
+  "pragma_query_only": 1,
+  "sha256": "33346c12689e464dcc38664ab30837274bcd5a8f016bf37e9b6d53c61eb9149d",
+  "sha256_unchanged_after_check": true,
+  "pragma_integrity_check": [
+    "ok"
+  ],
+  "pragma_foreign_key_check_errors": 0,
+  "foreign_key_violations": [],
+  "table_counts": {
+    "species": 178,
+    "images": 1000,
+    "feature_hsv": 1000,
+    "feature_lbp": 1000,
+    "feature_hu_moments": 1000,
+    "feature_glcm": 1000
+  },
+  "is_table_counts_complete": true,
+  "paths": {
+    "total": 1000,
+    "relative_paths": 1000,
+    "absolute_paths": 0,
+    "sample_path": "Filtered_Perched_Birds/bird_0001_Red_winged_Blackbird.jpg"
+  },
+  "provenance_and_rights": {
+    "total": 1000,
+    "with_cub_id": 1000,
+    "with_orig_rel_path": 1000,
+    "with_source_dataset": 1000,
+    "with_source_url": 1000,
+    "with_license_status": 1000,
+    "with_verified_provenance": 1000,
+    "provenance_complete_and_verified": true
+  },
+  "duplicate_group_metadata": {
+    "with_duplicate_group_id": 48,
+    "without_duplicate_group_id": 952,
+    "duplicate_group_id_collisions_in_db": [],
+    "note": "Giá trị NULL ở duplicate_group_id chỉ cho biết bản ghi không được gắn mã nhóm trong DB, không tự chứng minh đã kiểm soát near-duplicate ở tầng dataset nếu chưa đối chiếu manifest."
+  },
+  "manifest_cross_check": {
+    "gallery_manifest_checked": true,
+    "excluded_duplicates_checked": true,
+    "passed": true,
+    "gallery_manifest_path": "Bird_CBIR_release\\data\\media\\gallery_manifest.csv",
+    "gallery_manifest_rows": 1000,
+    "missing_in_manifest": 0,
+    "mismatched_provenance": 0,
+    "mismatched_duplicate_group_id": 0,
+    "excluded_duplicates_path": "Bird_CBIR_release\\data\\media\\excluded_duplicates.csv",
+    "excluded_duplicates_rows": 46,
+    "leaked_excluded_count": 0
+  },
+  "csv_parity_check": {
+    "checked": true,
+    "features_csv_path": "Bird_CBIR_integration\\integration\\artifacts\\features_final.csv",
+    "csv_rows": 1000,
+    "csv_columns": 201,
+    "header_exact_200d_order": true,
+    "csv_non_finite_rows": 0,
+    "missing_in_csv": 0,
+    "extra_in_csv": 0,
+    "max_abs_diff": {
+      "hsv": 0.0,
+      "lbp": 0.0,
+      "hu_moments": 0.0,
+      "glcm": 0.0
+    },
+    "exact_bit_for_bit_200d_matches": 1000,
+    "passed": true
+  },
+  "vectors": {
+    "hsv": {
+      "shape": [
+        1000,
+        128
+      ],
+      "valid": true
+    },
+    "lbp": {
+      "shape": [
+        1000,
+        59
+      ],
+      "valid": true
+    },
+    "hu_moments": {
+      "shape": [
+        1000,
+        7
+      ],
+      "valid": true
+    },
+    "glcm": {
+      "shape": [
+        1000,
+        6
+      ],
+      "valid": true
+    }
+  },
+  "db_checks_passed": true,
+  "near_duplicate_verified_against_manifest": true
+}

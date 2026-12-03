@@ -1,0 +1,61 @@
+{
+  "dataset": "SYNTHETIC",
+  "queries": [
+    {
+      "id": "easy",
+      "cohort": "proxy",
+      "response": "standard",
+      "file": "easy.png",
+      "sha256": "bb748901eee3b1b9c8dcd88843dc1b3a95365540c99f70a0e7d5673336c3f039",
+      "duplicate_group": "synthetic-easy"
+    },
+    {
+      "id": "hard",
+      "cohort": "visual",
+      "response": "different",
+      "file": "hard.png",
+      "sha256": "91c7844ef5636f58d40ac3be64814738724f5106447993b84efe98361f939f17",
+      "duplicate_group": "synthetic-hard"
+    },
+    {
+      "id": "degraded",
+      "cohort": "visual",
+      "response": "degraded",
+      "file": "degraded.png",
+      "sha256": "7827f274da208eb2d2c74a4fec4fd9a9731af5b2f90045c28ef0411322c8f8d2",
+      "duplicate_group": "synthetic-degraded"
+    },
+    {
+      "id": "no-relevant",
+      "cohort": "proxy",
+      "response": "standard",
+      "file": "no-relevant.png",
+      "sha256": "53f3e1da05f5cb2f6a079881d28870cf9321d11e8f8c7a02946f7ce080259590",
+      "duplicate_group": "synthetic-no-relevant"
+    },
+    {
+      "id": "failed",
+      "cohort": "proxy",
+      "response": "unregistered",
+      "file": "failed.png",
+      "sha256": "18df56bd2d6d09bc7bd71ac70b20aa674dfcd58f0ed26098ebcaea9a7655d119",
+      "duplicate_group": "synthetic-failed"
+    },
+    {
+      "id": "unlabeled",
+      "cohort": "visual",
+      "response": "standard",
+      "file": "unlabeled.png",
+      "sha256": "411db3b9ec37f0c1b870cb2f9f6bfcb29710b57e35f9f4eca67b3e68d1da923d",
+      "duplicate_group": "synthetic-unlabeled"
+    },
+    {
+      "id": "pool",
+      "cohort": "visual",
+      "response": "different",
+      "file": "pool.png",
+      "sha256": "8b6a76d6f60f66ab09dc07e13be4a5f7fd044813827282dc2c3ef8f171157fd9",
+      "duplicate_group": "synthetic-pool"
+    }
+  ]
+}

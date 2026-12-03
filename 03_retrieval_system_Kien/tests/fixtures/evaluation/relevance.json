@@ -1,0 +1,84 @@
+{
+  "dataset": "SYNTHETIC",
+  "provenance": "Authored binary fixtures for metric and edge-case checks; no annotation claims.",
+  "judgments": {
+    "easy": {
+      "method": "synthetic_proxy",
+      "complete": true,
+      "labels": {
+        "bird-A": 1,
+        "bird-B": 1,
+        "bird-C": 0,
+        "bird-D": 0,
+        "bird-E": 0,
+        "bird-F": 0,
+        "bird-H": 0
+      }
+    },
+    "hard": {
+      "method": "synthetic_visual",
+      "complete": true,
+      "labels": {
+        "bird-A": 0,
+        "bird-B": 1,
+        "bird-C": 0,
+        "bird-D": 0,
+        "bird-E": 1,
+        "bird-F": 1,
+        "bird-H": 0
+      }
+    },
+    "degraded": {
+      "method": "synthetic_visual",
+      "complete": true,
+      "labels": {
+        "bird-A": 1,
+        "bird-B": 0,
+        "bird-C": 0,
+        "bird-D": 0,
+        "bird-E": 1,
+        "bird-F": 0,
+        "bird-H": 0
+      }
+    },
+    "no-relevant": {
+      "method": "synthetic_proxy",
+      "complete": true,
+      "labels": {
+        "bird-A": 0,
+        "bird-B": 0,
+        "bird-C": 0,
+        "bird-D": 0,
+        "bird-E": 0,
+        "bird-F": 0,
+        "bird-H": 0
+      }
+    },
+    "failed": {
+      "method": "synthetic_proxy",
+      "complete": true,
+      "labels": {
+        "bird-A": 1,
+        "bird-B": 0,
+        "bird-C": 0,
+        "bird-D": 0,
+        "bird-E": 0,
+        "bird-F": 1,
+        "bird-H": 0
+      }
+    },
+    "unlabeled": {
+      "method": "none",
+      "complete": false,
+      "labels": null
+    },
+    "pool": {
+      "method": "synthetic_visual",
+      "complete": false,
+      "labels": {
+        "bird-F": 1,
+        "bird-A": 0
+      }
+    }
+  }
+}

@@ -1,0 +1,5 @@
+feature,csv_images,db_images,matched,missing,errors,failed,max_diff,result
+HSV,1000,1000,1000,0,0,0,0.0,PASS
+LBP,1000,1000,1000,0,0,0,0.0,PASS
+HU,1000,1000,1000,0,0,0,0.0,PASS
+GLCM,1000,1000,1000,0,0,0,3.814697265625e-06,PASS

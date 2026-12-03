@@ -1,0 +1,56 @@
+{
+  "kind": "FeatureRecord",
+  "contract_version": 1,
+  "feature_version": "mock-v1",
+  "image_id": "bird-B",
+  "species_label": "mock-species-2",
+  "image_uri": "mock://media/B.png",
+  "content_sha256": "c15927379113bcf9e25c6d25756017b86e19dbfdd587f42ca99c46c61f682101",
+  "groups": {
+    "hsv": {
+      "state": "OK",
+      "values": [
+        0.625,
+        0.375
+      ],
+      "reason": null
+    },
+    "lbp": {
+      "state": "OK",
+      "values": [
+        0.25,
+        0.75
+      ],
+      "reason": null
+    },
+    "hu": {
+      "state": "OK",
+      "values": [
+        1,
+        -1,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "reason": null
+    },
+    "morphology": {
+      "state": "OK",
+      "values": [
+        0.25
+      ],
+      "reason": null
+    }
+  },
+  "metadata": {
+    "illustrative": true,
+    "morphology": {
+      "beak_length": 5,
+      "head_length": 20,
+      "unit": "px",
+      "coordinate_space": "mock illustration"
+    }
+  }
+}

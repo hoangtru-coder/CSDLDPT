@@ -1,0 +1,17 @@
+{
+  "mode": "MOCK",
+  "provenance": "SYNTHETIC manual expected distances and scores",
+  "cases": [
+    {"id":"counts", "metric":"hist_l1", "encoding":"histogram_counts", "a":[3,1], "b":[2,2], "tau":null, "d":0.5, "s":0.75},
+    {"id":"user-hsv", "metric":"hist_l1", "encoding":"histogram_l1", "a":[0.5,0.3,0.2], "b":[0.2,0.5,0.3], "tau":null, "d":0.6, "s":0.7},
+    {"id":"identity", "metric":"hist_l1", "encoding":"histogram_counts", "a":[3,1], "b":[6,2], "tau":null, "d":0, "s":1},
+    {"id":"disjoint", "metric":"hist_l1", "encoding":"histogram_counts", "a":[3,0], "b":[0,2], "tau":null, "d":2, "s":0},
+    {"id":"large-counts", "metric":"hist_l1", "encoding":"histogram_counts", "a":[1e308,1e308], "b":[0,1e308], "tau":null, "d":1, "s":0.5},
+    {"id":"hu-signed", "metric":"hu_l1", "encoding":null, "a":[0,-1,0,0,0,0,0], "b":[1,-1,0,0,0,0,0], "tau":1, "d":1, "s":0.5},
+    {"id":"hu-sign", "metric":"hu_l1", "encoding":null, "a":[0,0,0,0,0,0,-1], "b":[0,0,0,0,0,0,1], "tau":2, "d":2, "s":0.5},
+    {"id":"ratio", "metric":"ratio_abs", "encoding":null, "a":[0.5], "b":[0.25], "tau":0.25, "d":0.25, "s":0.5},
+    {"id":"ratio-above-one", "metric":"ratio_abs", "encoding":null, "a":[2], "b":[0.5], "tau":1.5, "d":1.5, "s":0.5},
+    {"id":"tie-left", "metric":"hist_l1", "encoding":"histogram_l1", "a":[0.5,0.5], "b":[0.75,0.25], "tau":null, "d":0.5, "s":0.75},
+    {"id":"tie-right", "metric":"hist_l1", "encoding":"histogram_l1", "a":[0.5,0.5], "b":[0.25,0.75], "tau":null, "d":0.5, "s":0.75}
+  ]
+}

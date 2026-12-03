@@ -1,0 +1,30 @@
+{
+  "status": "APPROVED",
+  "approved_by": "Codex, theo ủy quyền kỹ thuật của người dùng",
+  "decision_ref": "SOURCE_OF_TRUTH.md",
+  "policies": {
+    "ellipse": "retain_and_flag",
+    "degenerate": "reject_without_vector",
+    "sparse_glcm": "masked_pairs_only_reject_if_none"
+  },
+  "sha256": {
+    "sqlite": "89e8ddc0fa9fb865e07305b6296472b8b7197325caf16916d8806797c737f87d",
+    "gallery_manifest": "e002cd8cc8f438fe419db1d8f41dd97fe83da5b601db84a09a7f36474064fe57",
+    "extraction_manifest": "840816bd5109fff4e6d4e5f1bb5024de8590fc63c7e539473c8d15f2993d86de",
+    "profiles": "38395c5efb944cd89c60af9b1ccada69fff34e90358d7616553f380fdd891b45",
+    "feature_spec": "38f4a6859bddbfffdbe91923a1da12ff4ff1c24a3bf7693cbdffd7e0a6a8d1d8",
+    "dependency_lock": "7f2c026b384fef12e5f8fd7a5dba07518aac434e56846cf491e510f1e9b856ee",
+    "src/extractor.py": "2b998f5bcf6eb588f5793577335a7ae7ac521fcce0dcb26f0d903a9e68b479ce",
+    "src/feature_spec.py": "ef39c1b29dde4b3b2714eeba18afec0c52bd14ab6dfcee48d35ab2366df4a470",
+    "src/glcm_feature.py": "1b856d614d156a2014a3674c9aa9b141932dd27a9a49c720d61747cfc1e443d5",
+    "src/hsv_feature.py": "c7c74f1db880386e57d1733faf7eb981f641bdb7a5ec5cecf60291dc32754ae8",
+    "src/hu_feature.py": "0b8212ac980d35c06eb8e42c09c185d824ccfe8ac739f59dc9c21a319897fa34",
+    "src/lbp_feature.py": "6f05f75469849e59bbfa734cce861e31241530745c84a3a3714ede9fbad61d40",
+    "src/mask_utils.py": "c518c6132b3321a522e49cfb6c79fa2003fedb828f9dfcdae0c91e59326a52aa"
+  },
+  "evaluation": {
+    "method": "cub_species_and_qualitative",
+    "judgments_sha256": "0d82536a9f8a3a51e8c5e20699e12cadfab15c1cb9b0eec5020221ee817a98c4",
+    "split_sha256": "4c4c058da5148d0587e74de82502b3cbc3bd576bf9e90969ec5761f1e2121cae"
+  }
+}

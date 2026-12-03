@@ -1,0 +1,154 @@
+{
+  "rows": 1000,
+  "dtype": "float32",
+  "groups": {
+    "hsv": {
+      "dim": 128,
+      "finite": true,
+      "pipeline_db": {
+        "max": 0.0,
+        "mean_abs": 0.0,
+        "rmse": 0.0,
+        "exact_rows": 1000,
+        "worst_row": 0
+      },
+      "old_csv_db": {
+        "max": 0.0,
+        "mean_abs": 0.0,
+        "rmse": 0.0,
+        "exact_rows": 1000,
+        "worst_row": 0
+      },
+      "minh_tru": {
+        "max": 0.0,
+        "mean_abs": 0.0,
+        "rmse": 0.0,
+        "exact_rows": 1000,
+        "worst_row": 0
+      },
+      "tru_db": {
+        "max": 0.0,
+        "mean_abs": 0.0,
+        "rmse": 0.0,
+        "exact_rows": 1000,
+        "worst_row": 0
+      },
+      "min": 0.0,
+      "max": 0.8558851480484009,
+      "mean": 0.0078125,
+      "std": 0.02922496758401394,
+      "zero_rows": 0
+    },
+    "lbp": {
+      "dim": 59,
+      "finite": true,
+      "pipeline_db": {
+        "max": 0.0,
+        "mean_abs": 0.0,
+        "rmse": 0.0,
+        "exact_rows": 1000,
+        "worst_row": 0
+      },
+      "old_csv_db": {
+        "max": 0.0,
+        "mean_abs": 0.0,
+        "rmse": 0.0,
+        "exact_rows": 1000,
+        "worst_row": 0
+      },
+      "minh_tru": {
+        "max": 0.0,
+        "mean_abs": 0.0,
+        "rmse": 0.0,
+        "exact_rows": 1000,
+        "worst_row": 0
+      },
+      "tru_db": {
+        "max": 0.0,
+        "mean_abs": 0.0,
+        "rmse": 0.0,
+        "exact_rows": 1000,
+        "worst_row": 0
+      },
+      "min": 0.00027054446400143206,
+      "max": 0.7223537564277649,
+      "mean": 0.016949152573943138,
+      "std": 0.031273480504751205,
+      "zero_rows": 0
+    },
+    "hu_moments": {
+      "dim": 7,
+      "finite": true,
+      "pipeline_db": {
+        "max": 0.0,
+        "mean_abs": 0.0,
+        "rmse": 0.0,
+        "exact_rows": 1000,
+        "worst_row": 0
+      },
+      "old_csv_db": {
+        "max": 0.0,
+        "mean_abs": 0.0,
+        "rmse": 0.0,
+        "exact_rows": 1000,
+        "worst_row": 0
+      },
+      "minh_tru": {
+        "max": 0.0,
+        "mean_abs": 0.0,
+        "rmse": 0.0,
+        "exact_rows": 1000,
+        "worst_row": 0
+      },
+      "tru_db": {
+        "max": 0.0,
+        "mean_abs": 0.0,
+        "rmse": 0.0,
+        "exact_rows": 1000,
+        "worst_row": 0
+      },
+      "min": -26.855213165283203,
+      "max": 23.318056106567383,
+      "mean": 1.584928035736084,
+      "std": 4.5494866371154785,
+      "zero_rows": 0
+    },
+    "glcm": {
+      "dim": 6,
+      "finite": true,
+      "pipeline_db": {
+        "max": 0.0,
+        "mean_abs": 0.0,
+        "rmse": 0.0,
+        "exact_rows": 1000,
+        "worst_row": 0
+      },
+      "old_csv_db": {
+        "max": 0.0,
+        "mean_abs": 0.0,
+        "rmse": 0.0,
+        "exact_rows": 1000,
+        "worst_row": 0
+      },
+      "minh_tru": {
+        "max": 0.0,
+        "mean_abs": 0.0,
+        "rmse": 0.0,
+        "exact_rows": 1000,
+        "worst_row": 0
+      },
+      "tru_db": {
+        "max": 0.0,
+        "mean_abs": 0.0,
+        "rmse": 0.0,
+        "exact_rows": 1000,
+        "worst_row": 0
+      },
+      "min": 0.0013880374608561397,
+      "max": 121.3297348022461,
+      "mean": 3.556521415710449,
+      "std": 8.211114883422852,
+      "zero_rows": 0
+    }
+  }
+}

@@ -1,0 +1,50 @@
+{
+  "kind": "Profiles",
+  "contract_version": 2,
+  "feature_version": "p2-p1-5b1bdfd-candidate-v2",
+  "mode": "REAL",
+  "profiles": [
+    {
+      "profile_id": "B0_V2",
+      "groups": [
+        {
+          "group": "hsv",
+          "metric": "hist_l1",
+          "tau": null,
+          "weight": 1
+        }
+      ],
+      "fallback": null
+    },
+    {
+      "profile_id": "FUSION4_GLCM_V2",
+      "groups": [
+        {
+          "group": "hsv",
+          "metric": "hist_l1",
+          "tau": null,
+          "weight": 1
+        },
+        {
+          "group": "lbp",
+          "metric": "hist_l1",
+          "tau": null,
+          "weight": 1
+        },
+        {
+          "group": "hu",
+          "metric": "hu_l1",
+          "tau": 1,
+          "weight": 1
+        },
+        {
+          "group": "glcm",
+          "metric": "glcm_weighted_l1_range",
+          "tau": null,
+          "weight": 1
+        }
+      ],
+      "fallback": null
+    }
+  ]
+}

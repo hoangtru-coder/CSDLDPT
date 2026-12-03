@@ -1,0 +1,7 @@
+test_edge_cases (__main__.Contract.test_edge_cases) ... ok
+test_gallery_and_query (__main__.Contract.test_gallery_and_query) ... ok
+
+----------------------------------------------------------------------
+Ran 2 tests in 1.895s
+
+OK

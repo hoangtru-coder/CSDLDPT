@@ -1,0 +1,40 @@
+{
+  "version": "upstream-6317ba4-f9f3d0d",
+  "dataset": "Filtered_Perched_Birds_Final_1000",
+  "gallery_image": {
+    "format": "JPEG",
+    "width": 320,
+    "height": 240
+  },
+  "query_input": "uint8 BGR array, at least 3x3",
+  "preprocessing": {
+    "border_threshold": 2.5,
+    "crop_min_side": 16,
+    "mask": "Lab border median, center prior, Gaussian blur, Otsu, morphological close/open, component selection, ellipse fallback outside [0.08,0.95]"
+  },
+  "dtype": "float32",
+  "sqlite_dtype": "<f4",
+  "groups": [
+    {
+      "name": "hsv",
+      "dim": 128,
+      "params": "8x4x4 L1; full ROI when mask covers less than 5%"
+    },
+    {
+      "name": "lbp",
+      "dim": 59,
+      "params": "P=8 R=1 uniform; full inner ROI when mask is invalid/empty; primitive returns zero for ROI smaller than 3x3"
+    },
+    {
+      "name": "hu_moments",
+      "dim": 7,
+      "params": "mask 0/1; binaryImage=True; -sign(h)*log10(abs(h)) if abs(h)>1e-30 else 0"
+    },
+    {
+      "name": "glcm",
+      "dim": 6,
+      "params": "32 levels; distances 1,2,3; angles 0,45,90,135; symmetric probability; full ROI per empty offset; Contrast,Dissimilarity,Homogeneity,ASM,Energy,Correlation"
+    }
+  ],
+  "absolute_tolerance": 1e-06
+}

@@ -1,0 +1,14 @@
+# Dependencies verified on CPython 3.13.9, Windows x64
+attrs==26.1.0
+colorama==0.4.6 ; sys_platform == "win32"
+iniconfig==2.3.1
+jsonschema==4.26.0
+jsonschema-specifications==2025.9.1
+packaging==26.4
+pluggy==1.7.0
+Pygments==2.21.0
+pytest==9.0.3
+referencing==0.37.0
+rpds-py==2026.9.1
+setuptools==80.9.0
+Pillow==12.1.1

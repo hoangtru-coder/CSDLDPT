@@ -1,0 +1,517 @@
+{
+  "kind": "SearchResult",
+  "contract_version": 1,
+  "mode": "MOCK",
+  "query_id": "mock-q1",
+  "snapshot_id": "mock-gallery-v1",
+  "feature_version": "mock-v1",
+  "requested_profile": "B0",
+  "effective_profile": "B0",
+  "coverage_mode": "REQUESTED",
+  "degradation_reason": null,
+  "active_groups": [
+    "hsv"
+  ],
+  "status": "COMPLETE",
+  "counts": {
+    "scanned": 7,
+    "scored": 6,
+    "excluded": {
+      "SELF_MATCH": 1
+    }
+  },
+  "hits": [
+    {
+      "rank": 1,
+      "image_id": "bird-A",
+      "image_uri": "mock://media/A.png",
+      "score": 1
+    },
+    {
+      "rank": 2,
+      "image_id": "bird-B",
+      "image_uri": "mock://media/B.png",
+      "score": 0.875
+    },
+    {
+      "rank": 3,
+      "image_id": "bird-C",
+      "image_uri": "mock://media/C.png",
+      "score": 0.875
+    },
+    {
+      "rank": 4,
+      "image_id": "bird-D",
+      "image_uri": "mock://media/D.png",
+      "score": 0.75
+    },
+    {
+      "rank": 5,
+      "image_id": "bird-E",
+      "image_uri": "mock://media/E.png",
+      "score": 0.5
+    }
+  ],
+  "query_latency_ms": null,
+  "trace": {
+    "kind": "QueryTrace",
+    "query": {
+      "kind": "QueryFeatures",
+      "contract_version": 1,
+      "feature_version": "mock-v1",
+      "query_id": "mock-q1",
+      "source_image_id": null,
+      "image_uri": "mock://media/query.png",
+      "preprocessed_uri": "mock://media/query-roi.png",
+      "content_sha256": "c43c4929579a4814144e5ca5003df521391c417d1f5edcb4d4314138812bcb5a",
+      "groups": {
+        "hsv": {
+          "state": "OK",
+          "values": [
+            0.75,
+            0.25
+          ],
+          "reason": null
+        },
+        "lbp": {
+          "state": "OK",
+          "values": [
+            0.5,
+            0.5
+          ],
+          "reason": null
+        },
+        "hu": {
+          "state": "OK",
+          "values": [
+            0,
+            -1,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "reason": null
+        },
+        "morphology": {
+          "state": "OK",
+          "values": [
+            0.5
+          ],
+          "reason": null
+        }
+      },
+      "metadata": {
+        "illustrative": true,
+        "morphology": {
+          "beak_length": 10,
+          "head_length": 20,
+          "unit": "px",
+          "coordinate_space": "mock illustration"
+        },
+        "preprocessed": {
+          "illustrative": true
+        }
+      }
+    },
+    "candidates": [
+      {
+        "rank": 1,
+        "reference": {
+          "kind": "FeatureRecord",
+          "contract_version": 1,
+          "feature_version": "mock-v1",
+          "image_id": "bird-A",
+          "species_label": "mock-species-1",
+          "image_uri": "mock://media/A.png",
+          "content_sha256": "e1afd65229852cbc5d034eea95edb38298ed46f1219d69c309f3dd7e3ebd5d50",
+          "groups": {
+            "hsv": {
+              "state": "OK",
+              "values": [
+                0.75,
+                0.25
+              ],
+              "reason": null
+            },
+            "lbp": {
+              "state": "OK",
+              "values": [
+                0.5,
+                0.5
+              ],
+              "reason": null
+            },
+            "hu": {
+              "state": "OK",
+              "values": [
+                0,
+                -1,
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              "reason": null
+            },
+            "morphology": {
+              "state": "OK",
+              "values": [
+                0.5
+              ],
+              "reason": null
+            }
+          },
+          "metadata": {
+            "illustrative": true,
+            "morphology": {
+              "beak_length": 10,
+              "head_length": 20,
+              "unit": "px",
+              "coordinate_space": "mock illustration"
+            }
+          }
+        },
+        "group_terms": {
+          "hsv": {
+            "metric": "hist_l1",
+            "tau": null,
+            "distance": 0,
+            "score": 1,
+            "raw_weight": 1,
+            "normalized_weight": 1,
+            "contribution": 1,
+            "query_prepared": [
+              0.75,
+              0.25
+            ],
+            "reference_prepared": [
+              0.75,
+              0.25
+            ]
+          }
+        },
+        "score": 1
+      },
+      {
+        "rank": 2,
+        "reference": {
+          "kind": "FeatureRecord",
+          "contract_version": 1,
+          "feature_version": "mock-v1",
+          "image_id": "bird-B",
+          "species_label": "mock-species-2",
+          "image_uri": "mock://media/B.png",
+          "content_sha256": "c15927379113bcf9e25c6d25756017b86e19dbfdd587f42ca99c46c61f682101",
+          "groups": {
+            "hsv": {
+              "state": "OK",
+              "values": [
+                0.625,
+                0.375
+              ],
+              "reason": null
+            },
+            "lbp": {
+              "state": "OK",
+              "values": [
+                0.25,
+                0.75
+              ],
+              "reason": null
+            },
+            "hu": {
+              "state": "OK",
+              "values": [
+                1,
+                -1,
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              "reason": null
+            },
+            "morphology": {
+              "state": "OK",
+              "values": [
+                0.25
+              ],
+              "reason": null
+            }
+          },
+          "metadata": {
+            "illustrative": true,
+            "morphology": {
+              "beak_length": 5,
+              "head_length": 20,
+              "unit": "px",
+              "coordinate_space": "mock illustration"
+            }
+          }
+        },
+        "group_terms": {
+          "hsv": {
+            "metric": "hist_l1",
+            "tau": null,
+            "distance": 0.25,
+            "score": 0.875,
+            "raw_weight": 1,
+            "normalized_weight": 1,
+            "contribution": 0.875,
+            "query_prepared": [
+              0.75,
+              0.25
+            ],
+            "reference_prepared": [
+              0.625,
+              0.375
+            ]
+          }
+        },
+        "score": 0.875
+      },
+      {
+        "rank": 3,
+        "reference": {
+          "kind": "FeatureRecord",
+          "contract_version": 1,
+          "feature_version": "mock-v1",
+          "image_id": "bird-C",
+          "species_label": "mock-species-2",
+          "image_uri": "mock://media/C.png",
+          "content_sha256": "b07d74adfb8b5a0fb63d0e2d6280605d5502077849ffc3515adffba98e8b6b43",
+          "groups": {
+            "hsv": {
+              "state": "OK",
+              "values": [
+                0.875,
+                0.125
+              ],
+              "reason": null
+            },
+            "lbp": {
+              "state": "OK",
+              "values": [
+                0.5,
+                0.5
+              ],
+              "reason": null
+            },
+            "hu": {
+              "state": "OK",
+              "values": [
+                0,
+                -1,
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              "reason": null
+            },
+            "morphology": {
+              "state": "OK",
+              "values": [
+                0.5
+              ],
+              "reason": null
+            }
+          },
+          "metadata": {
+            "illustrative": true,
+            "morphology": {
+              "beak_length": 10,
+              "head_length": 20,
+              "unit": "px",
+              "coordinate_space": "mock illustration"
+            }
+          }
+        },
+        "group_terms": {
+          "hsv": {
+            "metric": "hist_l1",
+            "tau": null,
+            "distance": 0.25,
+            "score": 0.875,
+            "raw_weight": 1,
+            "normalized_weight": 1,
+            "contribution": 0.875,
+            "query_prepared": [
+              0.75,
+              0.25
+            ],
+            "reference_prepared": [
+              0.875,
+              0.125
+            ]
+          }
+        },
+        "score": 0.875
+      },
+      {
+        "rank": 4,
+        "reference": {
+          "kind": "FeatureRecord",
+          "contract_version": 1,
+          "feature_version": "mock-v1",
+          "image_id": "bird-D",
+          "species_label": "mock-species-1",
+          "image_uri": "mock://media/D.png",
+          "content_sha256": "698fa947d8c8aeea963fe5fd286ad19b409430081aff9c7c3c7e1c58f3fdf91a",
+          "groups": {
+            "hsv": {
+              "state": "OK",
+              "values": [
+                0.5,
+                0.5
+              ],
+              "reason": null
+            },
+            "lbp": {
+              "state": "OK",
+              "values": [
+                0.5,
+                0.5
+              ],
+              "reason": null
+            },
+            "hu": {
+              "state": "OK",
+              "values": [
+                0,
+                -1,
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              "reason": null
+            },
+            "morphology": {
+              "state": "OK",
+              "values": [
+                0.5
+              ],
+              "reason": null
+            }
+          },
+          "metadata": {
+            "illustrative": true,
+            "morphology": {
+              "beak_length": 10,
+              "head_length": 20,
+              "unit": "px",
+              "coordinate_space": "mock illustration"
+            }
+          }
+        },
+        "group_terms": {
+          "hsv": {
+            "metric": "hist_l1",
+            "tau": null,
+            "distance": 0.5,
+            "score": 0.75,
+            "raw_weight": 1,
+            "normalized_weight": 1,
+            "contribution": 0.75,
+            "query_prepared": [
+              0.75,
+              0.25
+            ],
+            "reference_prepared": [
+              0.5,
+              0.5
+            ]
+          }
+        },
+        "score": 0.75
+      },
+      {
+        "rank": 5,
+        "reference": {
+          "kind": "FeatureRecord",
+          "contract_version": 1,
+          "feature_version": "mock-v1",
+          "image_id": "bird-E",
+          "species_label": "mock-species-2",
+          "image_uri": "mock://media/E.png",
+          "content_sha256": "3678af2baa6e41b5ecbe20e24f1579f6dd4a4c58fe991f6cd4caba0e1d8c38ff",
+          "groups": {
+            "hsv": {
+              "state": "OK",
+              "values": [
+                0.25,
+                0.75
+              ],
+              "reason": null
+            },
+            "lbp": {
+              "state": "OK",
+              "values": [
+                0.5,
+                0.5
+              ],
+              "reason": null
+            },
+            "hu": {
+              "state": "OK",
+              "values": [
+                0,
+                -1,
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              "reason": null
+            },
+            "morphology": {
+              "state": "OK",
+              "values": [
+                0.5
+              ],
+              "reason": null
+            }
+          },
+          "metadata": {
+            "illustrative": true,
+            "morphology": {
+              "beak_length": 10,
+              "head_length": 20,
+              "unit": "px",
+              "coordinate_space": "mock illustration"
+            }
+          }
+        },
+        "group_terms": {
+          "hsv": {
+            "metric": "hist_l1",
+            "tau": null,
+            "distance": 1,
+            "score": 0.5,
+            "raw_weight": 1,
+            "normalized_weight": 1,
+            "contribution": 0.5,
+            "query_prepared": [
+              0.75,
+              0.25
+            ],
+            "reference_prepared": [
+              0.25,
+              0.75
+            ]
+          }
+        },
+        "score": 0.5
+      }
+    ],
+    "timings_ms": null
+  }
+}
